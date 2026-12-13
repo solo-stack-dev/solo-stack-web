@@ -522,12 +522,12 @@
 				<!-- All six titles stay in the document as a list; no live region, so the rotation never talks over a screen reader. -->
 				<ol class="titles" aria-label={m.home_making_states_label()}>
 					{#each STATE_IDS as id, i (id)}
-						<li class={['title font-display font-black tracking-wordmark uppercase', i === active && 'is-active']}>{TITLES[id]()}</li>
+						<li class={['title font-display font-extrabold tracking-wordmark', i === active && 'is-active']}>{TITLES[id]()}</li>
 					{/each}
 				</ol>
 
 				<div class="console" onfocusin={onFocusIn} onfocusout={onFocusOut}>
-					<nav class="pillars label" aria-label={m.home_making_pillars_label()}>
+					<nav class="pillars" aria-label={m.home_making_pillars_label()}>
 						<ul>
 							{#each PILLARS as pillar, p (pillar.id)}
 								{@const current = (pillar.states as readonly number[]).includes(active)}
@@ -901,7 +901,9 @@
 		position: relative;
 		white-space: nowrap;
 		padding: 0.6rem 0.55rem;
-		text-transform: uppercase;
+		font-size: clamp(0.9375rem, 1.2vw, 1.125rem);
+		font-weight: 600;
+		letter-spacing: -0.02em;
 		color: var(--color-cream);
 		text-shadow: var(--halo-ink);
 		cursor: pointer;
@@ -1010,7 +1012,6 @@
 		.pillar {
 			min-height: 2.75rem;
 			padding-inline: 0.4rem;
-			letter-spacing: 0.14em;
 		}
 
 		.underline {

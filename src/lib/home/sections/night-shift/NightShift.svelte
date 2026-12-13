@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
 	import { m } from '#lib/paraglide/messages.js';
+	import SceneLabel from '#lib/home/shared/SceneLabel.svelte';
 	import { getRecentCommits } from '#lib/home/data/github.remote.ts';
 	import { GITHUB_COMMIT_LIMIT } from '#lib/home/data/github.ts';
 	import { InView, RafLoop, pageVisibility, reducedMotion } from '#lib/home/shared/motion.svelte.ts';
@@ -118,7 +119,7 @@
 	{@attach parallax.attach}
 	{@attach seen.attach}
 >
-	<h2 id="home-nightshift-title" class="title night-heading">{m.home_nightshift_title()}</h2>
+	<h2 id="home-nightshift-title" class="title night-heading"><SceneLabel id="night-shift" />{m.home_nightshift_title()}</h2>
 
 	<div class="sr-only" role="region" aria-label={m.home_nightshift_monitor_label()}>
 		{#if commits.length}
@@ -174,7 +175,7 @@
 		z-index: 6;
 		top: var(--heading-top);
 		left: var(--page-gutter);
-		max-width: min(44rem, 70vw);
+		max-width: min(14em, 60vw);
 		pointer-events: none;
 	}
 

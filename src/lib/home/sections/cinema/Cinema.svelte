@@ -19,6 +19,7 @@
 <script lang="ts">
 	import { dev } from '$app/env';
 	import { m } from '#lib/paraglide/messages.js';
+	import SceneLabel from '#lib/home/shared/SceneLabel.svelte';
 	import { YOUTUBE_CHANNEL_URL } from '#lib/home/data/socials.ts';
 	import type { LatestVideo } from '#lib/home/data/youtube.ts';
 	import { getLatestVideo } from '#lib/home/data/youtube.remote.ts';
@@ -107,7 +108,7 @@
 	<div class="backdrop" aria-hidden="true">
 		<StarField density={0.45} brightness={0.85} seed={404} />
 	</div>
-	<h2 id="home-cinema-title" class="heading night-heading">{m.home_cinema_title()}</h2>
+	<h2 id="home-cinema-title" class="heading night-heading"><SceneLabel id="cinema" />{m.home_cinema_title()}</h2>
 
 	<div class="stage" {@attach near.attach}>
 		<enhanced:img src="./assets/cinema-landscape.webp?w=1920;1536;1080" alt="" class="layer landscape is-desktop" sizes="100vw" loading="lazy" decoding="async" />
@@ -786,7 +787,7 @@
 			/* sky above the portrait stage: the heading sits in it, above the frame */
 			min-height: max(100svh, calc(216.67vw + 6rem));
 			--stage-top: calc(100% - 100cqw * 2340 / 1080);
-			--heading-y: calc(var(--stage-top) + 100cqw * 2340 / 1080 * var(--frame-top-m) - 4rem);
+			--heading-y: calc(var(--stage-top) + 100cqw * 2340 / 1080 * var(--frame-top-m) - 6rem);
 			--cliff-cut: var(--dawn-cliff-cut-m);
 			--cliff-fade: var(--dawn-cliff-fade-m);
 		}

@@ -185,7 +185,7 @@
 						<svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
 					</span>
 					<span class="play-text">
-						{#if title}<span class="play-title font-display font-black tracking-wordmark uppercase">{title}</span>{/if}
+						{#if title}<span class="play-title font-display font-extrabold tracking-wordmark">{title}</span>{/if}
 						<span class="play-label label">{m.home_game_play()}</span>
 					</span>
 				</button>
@@ -352,7 +352,7 @@
 
 	.play-title {
 		font-size: clamp(1.6rem, 3vw, 2.9rem);
-		line-height: 0.92;
+		line-height: 1.05;
 		color: var(--color-cream);
 		text-shadow: var(--halo-ink);
 		text-wrap: balance;
@@ -391,8 +391,12 @@
 		}
 
 		.play-cta .play-button {
-			width: 3.75rem;
-			height: 3.75rem;
+			width: min(15vw, 3.75rem);
+			height: min(15vw, 3.75rem);
+		}
+
+		.play-title {
+			font-size: min(6.6vw, 1.6rem);
 		}
 	}
 

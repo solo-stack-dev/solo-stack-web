@@ -11,7 +11,7 @@
 	Also provides the transition masks of shared/transitions.ts as `url()` vars and the `[data-feather]` helper (below).
 
 	Chrome that follows the art underneath:
-	- The nav wordmark hides while the hero covers the top of the viewport.
+	- The nav sits on open sky at the top and regains its painted backdrop when scrolled.
 	- Global shooting stars pause while the hero covers the sky (it has its own); the star field stops twinkling while the
 	  hero fills the viewport (its 20 fps full-screen canvas would redraw unseen).
 	- The nav switches to dark ink only once sunrise paper is under it, tracked via `#sunrise [data-night-edge]`
@@ -245,7 +245,7 @@
 
 	<a class="skip-link" href="#main">{m.home_nav_skip()}</a>
 
-	<SiteNav variant="night" bind:ref={header} tone={navOnPaper ? 'paper' : 'night'} hideWordmark={heroCovers} wordmarkHref="#hero">
+	<SiteNav variant="night" bind:ref={header} tone={navOnPaper ? 'paper' : 'night'} wordmarkHref="#hero">
 		{#snippet actions()}
 			<button
 				type="button"
@@ -365,7 +365,74 @@
 		z-index: 3;
 	}
 
+	.night-page :global(.night-heading) {
+		font-size: clamp(1.65rem, 3.1vw, 3rem);
+		font-weight: 800;
+		line-height: 1.08;
+		text-transform: none;
+	}
+
 	/* Nav ------------------------------------------------------------------------------------------------------ */
+
+	/* The hero reserves dark sky for the entire header. Keep the shared nav's contrast treatment over the scenes below. */
+	.night-page :global(.site-nav) {
+		padding-inline: clamp(0rem, 3vw - 1.44rem, 4rem);
+	}
+
+	.night-page :global(.site-nav:not([data-scrolled])::before) {
+		opacity: 0;
+	}
+
+	.night-page :global(.site-nav .dock::before) {
+		display: none;
+	}
+
+	.night-page :global(.site-nav .dock) {
+		background: transparent;
+		box-shadow: none;
+		backdrop-filter: none;
+	}
+
+	.night-page :global(.site-nav .wordmark) {
+		gap: 0.7rem;
+		font-size: clamp(1.1rem, 1.65vw, 1.5rem);
+	}
+
+	.night-page :global(.site-nav .moon) {
+		width: 1.15em;
+		height: 1.15em;
+	}
+
+	.night-page :global(.site-nav .moon::after) {
+		content: '';
+		position: absolute;
+		top: 0.09em;
+		right: 0.12em;
+		width: 0.39em;
+		aspect-ratio: 1;
+		rotate: 20deg;
+		background: var(--nav-moon);
+		clip-path: polygon(50% 0, 62% 36%, 100% 50%, 62% 64%, 50% 100%, 38% 64%, 0 50%, 38% 36%);
+	}
+
+	.night-page :global(.site-nav .links a),
+	.night-page :global(.site-nav .locale-trigger) {
+		font-size: 0.875rem;
+		font-weight: 650;
+		letter-spacing: 0.025em;
+	}
+
+	@media (min-width: 48rem) {
+		.night-page :global(.site-nav .links ul) {
+			gap: clamp(0.25rem, 1.4vw, 1.75rem);
+		}
+
+		.night-page :global(.site-nav .locale) {
+			margin-left: 1vw;
+			padding-left: 1.55vw;
+			background: linear-gradient(color-mix(in oklab, currentColor 30%, transparent) 0 0) left center / 1px 40% no-repeat;
+		}
+	}
 
 	.skip-link {
 		position: fixed;

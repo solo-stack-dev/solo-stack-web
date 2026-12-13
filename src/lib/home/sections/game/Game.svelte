@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import SceneLabel from '#lib/home/shared/SceneLabel.svelte';
 	import DeferredArt from '#lib/home/shared/DeferredArt.svelte';
 	import PaperGrain from '#lib/home/shared/PaperGrain.svelte';
 	import posterConstellations from './assets/frame-constellations.webp?w=1664;1280;960;640&enhanced';
@@ -58,14 +59,14 @@
 <section id="game" data-night-hour class="game-section" aria-labelledby="home-game-title">
 	<div class="content">
 		<div class="head">
-			<h2 id="home-game-title" class="night-heading">{m.home_game_title()}</h2>
-			<!-- Plain text tabs: the game's title in the mono label face, the selected one in butter on the hand-drawn underline -->
+			<h2 id="home-game-title" class="night-heading"><SceneLabel id="game" />{m.home_game_title()}</h2>
+			<!-- The current game is marked in butter with the hand-drawn underline. -->
 			<div class="tabs" role="tablist" aria-label={m.home_game_tabs_label()}>
 				{#each CANDIDATE_IDS as id (id)}
 					<button
 						type="button"
 						role="tab"
-						class="game-tab label"
+						class="game-tab"
 						id="game-tab-{id}"
 						aria-controls="game-panel"
 						aria-selected={selected === id}
@@ -127,8 +128,8 @@
 
 	@media (min-width: 40.01rem) {
 		.content {
-			/* heading over tabs ~5.5rem (one line on wide screens), game line ~3rem, two gaps */
-			--frame-max: calc((100svh - var(--heading-top) - 8.5rem - 2 * var(--row-gap) - var(--bottom-gutter)) * 16 / 9);
+			/* Allow room for the scene label, title, tabs and instructions around the 16:9 frame. */
+			--frame-max: calc((100svh - var(--heading-top) - 11.5rem - 2 * var(--row-gap) - var(--bottom-gutter)) * 16 / 9);
 			width: min(100%, max(var(--frame-max), 34rem));
 		}
 	}
@@ -139,9 +140,8 @@
 
 	.head {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
+		flex-direction: column;
+		align-items: start;
 		gap: 0.5rem 2rem;
 	}
 
@@ -157,12 +157,32 @@
 	.game-tab {
 		position: relative;
 		min-height: 2.75rem;
+		font-size: clamp(0.9375rem, 1.2vw, 1.125rem);
+		font-weight: 600;
+		letter-spacing: -0.02em;
 		padding: 0.6rem 0.55rem;
 		white-space: nowrap;
 		color: color-mix(in oklab, var(--color-cream) 78%, transparent);
 		text-shadow: var(--halo-ink);
 		cursor: pointer;
 		transition: color var(--dur-hover);
+	}
+
+	@media (max-width: 36rem) {
+		.tabs {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 0;
+			margin-inline: -0.3rem;
+		}
+
+		.game-tab {
+			font-size: clamp(0.75rem, 3.55vw, 0.9375rem);
+			line-height: 1.25;
+			padding-inline: 0.3rem;
+			white-space: normal;
+			text-wrap: balance;
+		}
 	}
 
 	/* the page's selection mark */

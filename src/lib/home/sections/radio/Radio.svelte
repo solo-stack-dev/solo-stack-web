@@ -16,6 +16,7 @@
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import SceneLabel from '#lib/home/shared/SceneLabel.svelte';
 	import { audio } from '#lib/home/shared/audio.svelte.ts';
 	import { inView, reducedMotion } from '#lib/home/shared/motion.svelte.ts';
 	import StarField from '#lib/home/shared/StarField.svelte';
@@ -168,7 +169,7 @@
 	<BrandIconSprite stations={STATIONS} />
 
 	<div class="head">
-		<h2 id="home-radio-title" class="night-heading">{m.home_radio_title()}</h2>
+		<h2 id="home-radio-title" class="night-heading"><SceneLabel id="radio" />{m.home_radio_title()}</h2>
 	</div>
 
 	<div class="scene">
