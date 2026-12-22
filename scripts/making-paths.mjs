@@ -5,7 +5,6 @@
  * Each state is ONE continuous SVG path (absolute M/L/C/Q only) in a local box centered on (0, 0), roughly ±300 units, from the shape's
  * left (line enters) to its right (line leaves). Interior details are reached by retracing: a segment drawn twice reads as one stroke.
  * Paths are flattened and resampled to SHAPE_POINTS points evenly spaced by arc length, so all states interpolate point by point.
- * Also emits the bloom masks (closed regions or thick strokes, same box) that clip the watercolor.
  *
  * Usage (regenerates paths.ts): `node scripts/making-paths.mjs && pnpm exec oxfmt src/lib/home/sections/making/paths.ts`. No dependencies.
  */
@@ -44,13 +43,10 @@ function crescent() {
 	const pts = [...arc(0, 0, R, start, aBottom), ...arc(ix, iy, r, iBottom, iTop).slice(1), ...arc(0, 0, R, aTop, start).slice(1)];
 	// retrace the lower rim to the bottom tip (invisible), then leave to the right
 	pts.push(...arc(0, 0, R, start, aBottom, 60).slice(1), [bottom[0] + 40, bottom[1] + 6]);
-	const mask = `M ${f(top[0])} ${f(top[1])} A ${R} ${R} 0 1 0 ${f(bottom[0])} ${f(bottom[1])} A ${r} ${r} 0 0 1 ${f(top[0])} ${f(top[1])} Z`;
-	return { pts, mask };
+	return pts;
 }
 
-const moon = crescent();
-
-/** @type {Record<string, { d?: string, pts?: number[][], mask: { d: string, stroke?: number } }>} */
+/** @type {Record<string, { d?: string, pts?: number[][] }>} */
 const SHAPES = {
 	// lightbulb: glass from the left neck over the top to the right neck, collar, double loop filament, screw rows
 	idea: {
@@ -77,8 +73,7 @@ const SHAPES = {
 			'C -44 246 -26 258 0 258',
 			'C 30 258 60 246 64 222',
 			'L 112 222'
-		].join(' '),
-		mask: { d: 'M -95 115 C -95 60 -205 10 -205 -75 C -205 -190 -112 -280 0 -280 C 112 -280 205 -190 205 -75 C 205 10 95 60 95 115 Z' }
+		].join(' ')
 	},
 	// chat bubble with a prompt: outline (tail bottom left), then `>` and a long `_` that runs out through the right wall
 	ai: {
@@ -95,10 +90,7 @@ const SHAPES = {
 			'Q -160 52 -132 52',
 			'L -30 52',
 			'C 60 52 170 96 268 96'
-		].join(' '),
-		mask: {
-			d: 'M -250 -120 Q -250 -170 -200 -170 L 200 -170 Q 250 -170 250 -120 L 250 80 Q 250 130 200 130 L -110 130 L -178 196 L -160 130 L -200 130 Q -250 130 -250 80 Z'
-		}
+		].join(' ')
 	},
 	// </> : left chevron (upper arm retraced), slash as a narrow loop, right chevron (upper arm retraced), exit at its tip
 	code: {
@@ -112,8 +104,7 @@ const SHAPES = {
 			'L 12 166',
 			'C 30 192 84 182 112 152',
 			'L 262 20 L 112 -112 L 262 20'
-		].join(' '),
-		mask: { d: 'M -112 -112 L -262 20 L -112 152 M 112 -112 L 262 20 L 112 152 M -18 160 L 68 -182 L 102 -172 L 12 166', stroke: 92 }
+		].join(' ')
 	},
 	// phone: outline with a speaker notch, a stem into the app tile, tile loop, retrace its top half, out through the right wall
 	phone: {
@@ -130,8 +121,7 @@ const SHAPES = {
 			'L 80 70 Q 80 100 50 100 L -50 100 Q -80 100 -80 70 L -80 20',
 			'L -80 -30 Q -80 -60 -50 -60 L 50 -60 Q 80 -60 80 -30 L 80 20',
 			'L 182 20'
-		].join(' '),
-		mask: { d: 'M -150 -232 Q -150 -275 -110 -275 L 110 -275 Q 150 -275 150 -232 L 150 232 Q 150 275 110 275 L -110 275 Q -150 275 -150 232 Z' }
+		].join(' ')
 	},
 	// rising chart: y axis (top retraced), zigzag to the arrow, barbs, retrace the zigzag, x axis out to the right
 	chart: {
@@ -143,19 +133,13 @@ const SHAPES = {
 			'L 122 12 L 80 -28 L -10 84 L -62 32 L -180 150',
 			'L -180 172 Q -180 192 -160 192',
 			'L 236 192'
-		].join(' '),
-		mask: { d: 'M -180 150 L -62 32 L -10 84 L 80 -28 L 122 12 L 206 -150 L 214 192 L -180 192 Z' }
+		].join(' ')
 	},
 	// crescent moon over the cliff: leads into the next hour
 	moon: {
-		pts: moon.pts,
-		mask: { d: moon.mask }
+		pts: crescent()
 	}
 };
-
-function f(n) {
-	return Math.round(n * 10) / 10;
-}
 
 /** Parse absolute M/L/C/Q commands into a dense polyline. */
 function flatten(d) {
@@ -225,12 +209,10 @@ function resample(pts, n) {
 }
 
 const lines = [];
-const masks = [];
 const lengths = [];
 for (const [id, shape] of Object.entries(SHAPES)) {
 	const { out, total } = resample(shape.pts ?? flatten(shape.d), SHAPE_POINTS);
 	lines.push(`\t${id}: [${out.map((v) => Math.round(v)).join(',')}]`);
-	masks.push(`\t${id}: { d: '${shape.mask.d}'${shape.mask.stroke ? `, stroke: ${shape.mask.stroke}` : ''} }`);
 	lengths.push(`${id} ${Math.round(total)}`);
 }
 
@@ -248,11 +230,6 @@ export const STATE_IDS: readonly MakingStateId[] = ['idea', 'ai', 'code', 'phone
 /** Flat [x0, y0, x1, y1, …] per state, from the shape's entry point (left) to its exit point (right). */
 export const SHAPES: Record<MakingStateId, readonly number[]> = {
 ${lines.join(',\n')}
-};
-
-/** Watercolor bloom mask per state, same local box: filled region, or a stroke of \`stroke\` width. */
-export const SHAPE_MASKS: Record<MakingStateId, { d: string; stroke?: number }> = {
-${masks.join(',\n')}
 };
 `;
 

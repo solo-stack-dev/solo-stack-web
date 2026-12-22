@@ -152,7 +152,7 @@ $effect(() => on(window, SHOOTING_STAR_EVENT, (event) => lookAt((event as Custom
 
 ### 6.5 Section transitions (removed)
 
-Since 2026-12-22 every scene stands on the same paper, so nothing needs a transition. `Mist`, `DawnBank`, `transitions.ts` and `dawn.ts` are no longer used by the page.
+Since 2026-12-22 every scene stands on the same paper, so nothing needs a transition. The painted plates, mists, dawn bank, feather masks and their tools were deleted (git history has them); their masters stay in `docs/art/`.
 
 ### 6.5b `materials.ts` (lead)
 
@@ -228,13 +228,13 @@ API: `audio.unlock(): AudioContext`, `audio.context`, `audio.output` (master `Ga
 
 ## 7. Messages
 
-- Files: `messages/de.json` (base locale) and `messages/en.json`. **Both files always get the same keys.** Values are `TODO(copy): <intent>` until the lead generates copy with `gpt-6.1-sol` in Phase 3. The intent is a brief for the copywriter model: what the text is, where it appears, length, tone hints. No draft copy.
+- Files: `messages/de.json` (base locale) and `messages/en.json`. **Both files always get the same keys.** Values are `TODO(copy): <intent>` until the lead generates copy with the latest GPT Sol in Phase 3. The intent is a brief for the copywriter model: what the text is, where it appears, length, tone hints. No draft copy.
 - Prefixes: `home_meta_*`, `home_nav_*` (lead), `home_hero_*`, `home_making_*`, `home_game_*` (shell), `home_game_moon_*`, `home_game_stack_*`, `home_game_stars_*` (candidates), `home_nightshift_*`, `home_radio_*`, `home_cinema_*`, `home_sunrise_*`, later `error_*`, `egg_*`.
 - Naming: `<prefix>_<thing>[_<variant>]` in snake case, e.g. `home_radio_preset_label`, `home_cinema_play_label`. Parameters use Paraglide inputs: `"home_radio_station_label": "TODO(copy): … {name} …"` → `m.home_radio_station_label({ name })`.
 - **Merge rule:** the files are ordered in one contiguous block per owner. Add your keys **inside your own block, right after its last existing key**, never at the end of the file and never inside another block. That keeps parallel branches from touching the same lines, so merges are conflict free.
 - Use: `import { m } from '#lib/paraglide/messages.js';` then `{m.home_radio_title()}`. `src/lib/paraglide/` is generated (`pnpm check` or the Vite plugin recompiles); never edit it.
 
-Phase 0 keys: `home_meta_title`, `home_meta_description`; `home_nav_skip`, `home_nav_menu_close`, `home_nav_menu_title`, `home_nav_rail_label`, `home_nav_section_{hero,making,game,nightshift,radio,cinema,sunrise}`; `home_hero_tagline`, `home_hero_scroll_cue`; `home_making_title`; `home_game_{title,play,pause,resume,restart,score,highscore,loading,load_error,controls_label}`, `home_game_touch_{left,right,up,down,action}`; `home_game_moon_title`, `home_game_stack_title`, `home_game_stars_title`; `home_nightshift_{title,monitor_label,monitor_empty}`; `home_radio_{title,socials_label}`; `home_cinema_{title,watch_link,channel_link}`; `home_sunrise_{title,footer_label}`; `lab_games_{title,tabs_label,debug_title,debug_reset,touch_toggle}`.
+Phase 0 keys: `home_meta_title`, `home_meta_description`; `home_nav_skip`, `home_nav_menu_close`, `home_nav_menu_title`, `home_nav_rail_label`, `home_nav_section_{hero,making,game,nightshift,radio,cinema,sunrise}`; `home_making_title`; `home_game_{title,play,pause,resume,restart,score,highscore,loading,load_error,controls_label}`, `home_game_touch_{left,right,up,down,action}`; `home_game_moon_title`, `home_game_stack_title`, `home_game_stars_title`; `home_nightshift_{title,monitor_label,monitor_empty}`; `home_radio_{title,socials_label}`; `home_cinema_{title,watch_link,channel_link}`; `home_sunrise_{title,footer_label}`; `lab_games_{title,tabs_label,debug_title,debug_reset,touch_toggle}`.
 
 ## 8. Assets
 

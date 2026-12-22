@@ -1,86 +1,23 @@
 /* oxlint-disable no-console -- CLI tool that reports what it wrote */
-// Builds the sunrise sources in ../assets/ from the masters in docs/art/ and writes ../art.ts (canvas sizes + crop boxes for
-// ../layout.ts). `<enhanced:img>` encodes the responsive AVIF/WebP from these.
+// Builds the footer's ink print of the owner (../assets/sunrise-portrait.webp). The source is the owner photo outside the repo.
 //
-// - Every layer is capped at MAX_WIDTH; transparent layers are cropped to their alpha box (+ PAD) so the browser decodes less.
-// - Sources are high quality WebP with alpha; the lossy delivery encode happens in enhanced-img.
-// - `portrait` job (opt-in; the source is the owner photo outside the repo): the footer's ink print. Crop head and shoulders,
-//   key out the butter backdrop, luminance → ink density (dark mids), then print as a duotone: snap to a few flat levels, the
-//   light ones in ochre and burnt ochre, the darkest in anthracite (multiplied onto the butter paper they read as warm print, not
-//   a grey cut-out), dither with the shared paper grain, and end the bust in the shared painted wash edge, so the fade dissolves
-//   into ink specks instead of a grey gradient.
+// Crop head and shoulders, key out the butter backdrop, luminance → ink density (dark mids), then print as a duotone: snap to a few flat
+// levels, the light ones in ochre and burnt ochre, the darkest in anthracite, dither with the shared paper grain, and end the bust in the
+// shared painted wash edge, so the fade dissolves into ink specks instead of a grey gradient.
 //
-// Run: node src/lib/home/sections/sunrise/tools/build-assets.mjs [portrait]
+// Run: node src/lib/home/sections/sunrise/tools/build-assets.mjs
 // Uses `sharp` from pnpm's virtual store (ships with @sveltejs/enhanced-img; no new dependency).
 import { createRequire } from 'node:module';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../../../../', import.meta.url));
 const sharp = createRequire(`${root}node_modules/.pnpm/node_modules/`)('sharp');
 const assets = (name) => fileURLToPath(new URL(`../assets/${name}`, import.meta.url));
-const master = (path) => `${root}docs/art/${path}`;
 const shared = (name) => fileURLToPath(new URL(`../../../shared/assets/${name}`, import.meta.url));
 
-/** The paintings were generated at ~1670–2120 px and upsampled to the masters; 1920 keeps all native detail. */
-const MAX_WIDTH = 1920;
-/** Alpha above this counts as content for the bounding box (keeps faint specks, drops encoder noise). */
-const ALPHA_THRESHOLD = 6;
-const PAD = 8;
-const WEBP = { quality: 92, alphaQuality: 100, effort: 6, smartSubsample: true };
-/** The owner's photo (outside the repo, 1254²); `portrait` job only. */
+/** The owner's photo (outside the repo, 1254²). */
 const PORTRAIT_SOURCE = 'D:/repos/Solo Stack/branding/final-branding-assets/profil-buttergelb.png';
-
-/** Optional `scale` shrinks the cropped content (masters are upsampled from smaller renders, so nothing visible is lost). */
-const LAYERS = [
-	{ key: 'sky', src: 'sunrise/sunrise-sky.png', out: 'sunrise-sky.webp', crop: false },
-	{ key: 'skyMobile', src: 'sunrise/sunrise-sky-mobile.png', out: 'sunrise-sky-mobile.webp', crop: false },
-	{ key: 'valley', src: 'sunrise/sunrise-valley.png', out: 'sunrise-valley.webp', crop: true },
-	{ key: 'cliffPath', src: 'sunrise/sunrise-cliff-path.png', out: 'sunrise-cliff-path.webp', crop: true },
-	{ key: 'coffee', src: 'sunrise/sunrise-coffee.png', out: 'sunrise-coffee.webp', crop: true },
-	{ key: 'laptop', src: 'sunrise/sunrise-laptop.png', out: 'sunrise-laptop.webp', crop: true }
-];
-
-/** Placeholder files this script replaces. */
-const STALE = [
-	'sunrise-sky.png',
-	'sunrise-sky-mobile.png',
-	'sunrise-night-edge.png',
-	'sunrise-night-edge.webp',
-	'sunrise-valley.png',
-	'sunrise-cliff-path.png',
-	'sunrise-coffee.png',
-	'mascot-sunrise-walk@1.png',
-	'mascot-sunrise-walk@1.webp',
-	'mascot-sunrise-walk@2.png',
-	'mascot-sunrise-walk@3.png',
-	'mascot-sunrise-walk@4.png',
-	'sunrise-mockup-ref.webp',
-	'mascot-walk-body.webp',
-	'mascot-walk-arm.webp',
-	'mascot-walk-legs.webp'
-];
-
-async function alphaBox(path) {
-	const { data, info } = await sharp(path).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true });
-	let x0 = info.width;
-	let y0 = info.height;
-	let x1 = -1;
-	let y1 = -1;
-	for (let y = 0; y < info.height; y++) {
-		const row = y * info.width;
-		for (let x = 0; x < info.width; x++) {
-			if (data[row + x] <= ALPHA_THRESHOLD) continue;
-			if (x < x0) x0 = x;
-			if (x > x1) x1 = x;
-			if (y < y0) y0 = y;
-			if (y > y1) y1 = y;
-		}
-	}
-	const left = Math.max(0, x0 - PAD);
-	const top = Math.max(0, y0 - PAD);
-	return { left, top, width: Math.min(info.width, x1 + 1 + PAD) - left, height: Math.min(info.height, y1 + 1 + PAD) - top };
-}
 
 const PORTRAIT = {
 	/** Head and shoulders in source px. */
@@ -181,47 +118,4 @@ async function portrait() {
 	console.log(`${'sunrise-portrait.webp'.padEnd(28)} ${width}×${height}  ${(webp.length / 1024).toFixed(0).padStart(5)} kB`);
 }
 
-if (process.argv.includes('portrait')) {
-	await portrait();
-	process.exit(0);
-}
-
-const art = {};
-for (const layer of LAYERS) {
-	const path = master(layer.src);
-	const meta = await sharp(path).metadata();
-	const box = layer.crop ? await alphaBox(path) : { left: 0, top: 0, width: meta.width, height: meta.height };
-	const width = Math.min(MAX_WIDTH, Math.round(box.width * (layer.scale ?? 1)));
-	let image = sharp(path);
-	if (layer.crop) image = image.extract(box);
-	const info = await image.resize({ width, kernel: 'lanczos3' }).webp(WEBP).toFile(assets(layer.out));
-	art[layer.key] = { canvas: { width: meta.width, height: meta.height }, crop: { x: box.left, y: box.top, width: box.width, height: box.height } };
-	console.log(
-		`${layer.out.padEnd(28)} ${info.width}×${info.height}  ${(info.size / 1024).toFixed(0).padStart(5)} kB  crop ${box.left},${box.top} ${box.width}×${box.height}`
-	);
-}
-
-for (const name of STALE) rmSync(assets(name), { force: true });
-
-const body = Object.entries(art)
-	.map(
-		([key, value]) =>
-			`\t${key}: { canvas: { width: ${value.canvas.width}, height: ${value.canvas.height} }, crop: ${JSON.stringify(value.crop).replace(/"/g, '').replace(/[:,]/g, '$& ').replace(/^\{/, '{ ').replace(/\}$/, ' }')} }`
-	)
-	.join(',\n');
-writeFileSync(
-	fileURLToPath(new URL('../art.ts', import.meta.url)),
-	`// Generated by tools/build-assets.mjs. Do not edit; re-run the script after replacing a master in docs/art/.
-// \`canvas\`: the master's full size; \`crop\`: the box (master pixels) that ./assets/ actually contains.
-
-export interface ArtBox {
-	canvas: { width: number; height: number };
-	crop: { x: number; y: number; width: number; height: number };
-}
-
-export const ART_BOXES = {
-${body}
-} as const satisfies Record<string, ArtBox>;
-`
-);
-console.log('wrote art.ts');
+await portrait();

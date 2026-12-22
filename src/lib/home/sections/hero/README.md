@@ -8,7 +8,7 @@ One night, one light: the moon stands behind the word, everything in front of it
 | `hero-moon-texture.webp`                                                | `hero-moon-texture.png` 4096×2048 | 2048×1024 WebP, loaded as a URL by the lazy Threlte chunk | `MoonBody.svelte`                                            |
 | `hero-mascot-stack.webp`, `hero-ridge-near.webp`, `hero-ridge-far.webp` | `docs/art/home/`                  | `node src/lib/home/shared/tools/build-silhouettes.mjs`    | `.mascot`, `.near`, `.far` (the sunrise mirrors both ridges) |
 
-The moon files come from `node src/lib/home/sections/hero/tools/build-assets.mjs moon`.
+The moon files come from `node src/lib/home/sections/hero/tools/build-assets.mjs`.
 
 ## Geometry
 

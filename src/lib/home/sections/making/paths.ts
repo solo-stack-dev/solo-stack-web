@@ -93,15 +93,3 @@ export const SHAPES: Record<MakingStateId, readonly number[]> = {
 		112, 237, 114
 	]
 };
-
-/** Watercolor bloom mask per state, same local box: filled region, or a stroke of `stroke` width. */
-export const SHAPE_MASKS: Record<MakingStateId, { d: string; stroke?: number }> = {
-	idea: { d: 'M -95 115 C -95 60 -205 10 -205 -75 C -205 -190 -112 -280 0 -280 C 112 -280 205 -190 205 -75 C 205 10 95 60 95 115 Z' },
-	ai: {
-		d: 'M -250 -120 Q -250 -170 -200 -170 L 200 -170 Q 250 -170 250 -120 L 250 80 Q 250 130 200 130 L -110 130 L -178 196 L -160 130 L -200 130 Q -250 130 -250 80 Z'
-	},
-	code: { d: 'M -112 -112 L -262 20 L -112 152 M 112 -112 L 262 20 L 112 152 M -18 160 L 68 -182 L 102 -172 L 12 166', stroke: 92 },
-	phone: { d: 'M -150 -232 Q -150 -275 -110 -275 L 110 -275 Q 150 -275 150 -232 L 150 232 Q 150 275 110 275 L -110 275 Q -150 275 -150 232 Z' },
-	chart: { d: 'M -180 150 L -62 32 L -10 84 L 80 -28 L 122 12 L 206 -150 L 214 192 L -180 192 Z' },
-	moon: { d: 'M 14.2 -224.5 A 225 225 0 1 0 197.3 108.2 A 190 190 0 0 1 14.2 -224.5 Z' }
-};

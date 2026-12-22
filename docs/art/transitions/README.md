@@ -1,12 +1,8 @@
 # Section transition materials
 
+> **Not on the site since 2026-12-22.** The silhouette homepage has no section transitions. The optimized files and `optimize-transitions.mjs` were deleted; only `wash-dry.webp` is left, for the footer portrait's lower edge.
+
 Painted masters for the section transitions (docs/HOMEPAGE-DEV.md §6.5). Prompts, rejected attempts and processing: [PROMPTS.md](PROMPTS.md).
-
-**Rebuild the shipped assets** from the masters in this folder (the only build step needed):
-
-```sh
-node src/lib/home/shared/tools/optimize-transitions.mjs   # → src/lib/home/shared/assets/transitions/
-```
 
 The masters themselves are finished from raw generations; those sources, the finishing scripts and their validation output are archived outside the repo (see the note at the top of PROMPTS.md).
 
