@@ -2,12 +2,14 @@
 
 **solo-stack.dev** is the personal homepage and video blog for the Solo Stack YouTube channel. It is a playful, branded landing page plus a blog that turns each YouTube video into an SEO-friendly article. Read [docs/PROJECT.md](docs/PROJECT.md) for the full picture and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before making structural changes. Homepage code in `src/lib/home/` follows [docs/HOMEPAGE-DEV.md](docs/HOMEPAGE-DEV.md) (folder ownership, shared APIs, message keys).
 
-## Hard rule: public text comes from `gpt-6.1-sol`
+## Hard rule: public text comes from the latest GPT Sol
 
-Any text that ships to visitors must be generated with OpenAI **`gpt-6.1-sol`**. That covers page copy, blog posts, titles, meta descriptions, alt text, microcopy, and translations. Claude and other agents must not write it themselves, because their output may carry watermarks.
+Any text that ships to visitors must be generated with OpenAI's **latest GPT Sol model** (`gpt-<version>-sol`, highest version available). That covers page copy, blog posts, titles, meta descriptions, alt text, microcopy, and translations. Claude and other agents must not write it themselves, because their output may carry watermarks.
 
 - Agents write code, prompts, structure, and docs. Where copy is needed, add a clearly marked placeholder (`TODO(copy): …`) or generate it with the model.
-- Locally: `codex exec -m gpt-6.1-sol "<prompt>"`. Automated pipelines: OpenAI API with model `gpt-6.1-sol`.
+- Never pin a version from memory or from an older file. Look it up before each run: `codex debug models` lists the model slugs, take the `gpt-*-sol` with the highest version. Not Astra, Terra or Luna.
+- Locally: `codex exec --skip-git-repo-check -m <latest sol> - < prompt.md`, from a folder outside the repo (inside it, codex reads this file and refuses). Automated pipelines: OpenAI API with the same model.
+- Record the exact model that wrote a text where a field asks for it (`generatedBy` in blog posts). Older texts keep the model they were written with; a newer Sol is no reason to regenerate them.
 - Prompts must follow the copy rules in [docs/PROJECT.md](docs/PROJECT.md#voice-and-copy-rules).
 
 ## Stack in one glance

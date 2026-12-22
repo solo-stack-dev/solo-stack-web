@@ -41,7 +41,7 @@ Use `#lib` / `#lib/*` (Node subpath imports in `package.json`) for `src/lib`.
 
 ### i18n
 
-Paraglide compiles `messages/*.json` into `src/lib/paraglide/` (generated, git ignored). Compiler options live in `project.inlang/paraglide.config.ts`, shared by the Vite plugin and `pnpm paraglide:compile`. Message values are visitor facing text, so they are generated with `gpt-6.1-sol` like everything else.
+Paraglide compiles `messages/*.json` into `src/lib/paraglide/` (generated, git ignored). Compiler options live in `project.inlang/paraglide.config.ts`, shared by the Vite plugin and `pnpm paraglide:compile`. Message values are visitor facing text, so they are generated with the latest GPT Sol like everything else ([AGENTS.md](../AGENTS.md)).
 
 - **The URL is the only locale source** (`strategy: ['url', 'baseLocale']`). German is the base locale at unprefixed URLs (`/`, `/blog/…`), English lives under `/en/…`. No cookie or `Accept-Language` detection and no automatic redirects, so crawlers, prerendering and the Workers cache (keyed by path) always see one language per URL.
 - `src/hooks.ts` `reroute` strips the locale prefix, so one route file serves every locale. `src/hooks.server.ts` sets `lang`/`dir` and 308-redirects `/de/…` to the unprefixed canonical URL.
@@ -126,7 +126,7 @@ Goal: every published YouTube video becomes a blog post without manual writing.
 YouTube upload
   → fetch metadata (YouTube Data API: title, description, chapters, thumbnail, publish date)
   → fetch transcript (captions of the owner's own channel)
-  → generate post with gpt-6.1-sol (summary, sections, takeaways, meta description, slug)
+  → generate post with the latest GPT Sol (summary, sections, takeaways, meta description, slug)
   → validate frontmatter with valibot
   → write src/content/blog/<slug>.md and open a PR / commit
   → build prerenders the post → deploy
@@ -135,8 +135,8 @@ YouTube upload
 Recommended shape:
 
 - **Posts are Markdown files in the repo** (`src/content/blog/*.md`, rendered by mdsvex). This keeps posts reviewable in Git, editable by hand, fully prerendered, and fast. No database needed.
-- **Generation runs outside the Worker**, as a script (`scripts/`) triggered by a scheduled GitHub Action or locally via Codex. It uses the OpenAI API with model `gpt-6.1-sol`. The Worker never calls the model at request time.
-- **Frontmatter schema** (implemented in `src/lib/blog/schema.ts`): `title`, `slug` (= file name), `description`, `summary`, `youtubeId` (`null` until public), `publishedAt`, `updatedAt`, `durationSeconds`, `format` (`project` | `ai-test` | `ai-news` | `business`), `chapters[]` (`{ start, title }`), `takeaways[]`, `links[]` (`{ url, label }`), `transcript[]` (`{ start, text }`), `tags[]`, `lang`, `generatedBy: gpt-6.1-sol`, `draft`.
+- **Generation runs outside the Worker**, as a script (`scripts/`) triggered by a scheduled GitHub Action or locally via Codex. It uses the OpenAI API with the latest GPT Sol model. The Worker never calls the model at request time.
+- **Frontmatter schema** (implemented in `src/lib/blog/schema.ts`): `title`, `slug` (= file name), `description`, `summary`, `youtubeId` (`null` until public), `publishedAt`, `updatedAt`, `durationSeconds`, `format` (`project` | `ai-test` | `ai-news` | `business`), `chapters[]` (`{ start, title }`), `takeaways[]`, `links[]` (`{ url, label }`), `transcript[]` (`{ start, text }`), `tags[]`, `lang`, `generatedBy` (the exact GPT Sol model that wrote it, e.g. `gpt-6.1-sol`), `draft`.
 - **Idempotent:** the YouTube video ID is the key; existing posts are never overwritten without an explicit flag, so manual edits survive.
 - The owner's GitHub profile already lists videos via a daily GitHub Action; the same trigger pattern can be reused.
 

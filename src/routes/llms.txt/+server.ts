@@ -5,7 +5,7 @@ import type { RequestHandler } from './$types';
 
 /*
  * /llms.txt (https://llmstxt.org): a Markdown index for LLM tools, pointing at the Markdown version of every post.
- * Text comes from existing messages and post frontmatter (gpt-6.1-sol), no new copy. English intro, since the file has
+ * Text comes from existing messages and post frontmatter (GPT Sol), no new copy. English intro, since the file has
  * one language; posts of both languages are listed, newest first. Prerendered, rebuilt with every deploy like the feeds.
  */
 

@@ -27,7 +27,7 @@ Articles already on the blog in this language, as "path: title: description". Wh
 ## Copy rules
 
 - Personal, direct and approachable: explain why something matters before how. Opinions backed by what actually happened in the video. Transparent about setbacks. Calm, a little playful. No marketing speak, no superlatives, no clickbait, no emojis.
-- Natural phrasing WITHOUT hyphens or dashes (write "AI Agenten" and not "AI-Agenten", no en or em dashes, also not as punctuation). Proper names keep their own spelling (Solo Stack, gpt-6.1-sol, SvelteKit, GitHub, YouTube …). The slug is the only exception: ASCII words joined by hyphens.
+- Natural phrasing WITHOUT hyphens or dashes (write "AI Agenten" and not "AI-Agenten", no en or em dashes, also not as punctuation). Proper names keep their own spelling (Solo Stack, model names like gpt-6-sol, SvelteKit, GitHub, YouTube …). The slug is the only exception: ASCII words joined by hyphens.
 - Use only facts from the video, its description and the notes above. No invented numbers, durations, costs, quotes, tools, results, plans, dates or promises. When unsure, leave it out.
 - The article stands on its own for readers who do not watch the video, and it is not a transcript: summarize, order and explain.
 

@@ -5,7 +5,7 @@ import type { Post } from './schema.ts';
 
 /*
  * The Markdown version of a post (`/blog/<slug>.md`, `/en/blog/<slug>.md`) for agents and LLM tools: the same content as
- * the page, in the page's order, without layout. Every visitor text is the post's own (gpt-6.1-sol) or an existing
+ * the page, in the page's order, without layout. Every visitor text is the post's own (GPT Sol) or an existing
  * Paraglide message in the post's language; nothing here is new copy. The frontmatter is rebuilt from the validated
  * fields, so the source's YAML comments (internal notes) never ship.
  */

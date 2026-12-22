@@ -6,7 +6,7 @@ It is the home of the owner's personal brand and the hub for all social channels
 
 1. **Homepage (top priority):** a unique, flashy, slightly over the top showpiece that is unmistakably on brand. It must never look like a generic AI or template design. The concept is **"Eine Nacht im Studio"** (see below; code guide: [HOMEPAGE-DEV.md](HOMEPAGE-DEV.md)).
 2. **Contact for business:** a page with a form for sponsorships, product placements, collaborations, and other business requests.
-3. **Blog:** one article per YouTube video, generated with `gpt-6.1-sol` (the `blog-post` skill). Each post explains what happens in the video, summarizes it, and includes the transcript. The goal is discoverability (SEO) and a permanent, searchable home for the content.
+3. **Blog:** one article per YouTube video, generated with the latest GPT Sol (the `blog-post` skill). Each post explains what happens in the video, summarizes it, and includes the transcript. The goal is discoverability (SEO) and a permanent, searchable home for the content.
 
 **Performance stance:** important, but not at the cost of the experience. Pages are prerendered. The homepage may use rich SVG animation, painted raster art, audio, and individual Threlte (Three.js for Svelte) scenes, as long as heavy parts load lazily when they come into view, pause off screen, and every section has a beautiful static fallback for `prefers-reduced-motion`. Never a walkable 3D world as the whole site (e.g. a Three.js apartment you click through).
 
@@ -42,7 +42,7 @@ Use as subtle nods with original artwork only, never copied characters, logos, o
 
 ### Voice and copy rules
 
-All visitor facing text is generated with `gpt-6.1-sol` (see [AGENTS.md](../AGENTS.md)). This includes headlines like "Nachtschicht" or "Nachtradio" that appear in the mockups: they are placeholders until generated. Prompts should ask for:
+All visitor facing text is generated with the latest GPT Sol model (see [AGENTS.md](../AGENTS.md)). This includes headlines like "Nachtschicht" or "Nachtradio" that appear in the mockups: they are placeholders until generated. Prompts should ask for:
 
 - **German** as the main publishing language (the channel is German, `de` is the base locale at unprefixed URLs). English is optional and lives under `/en/…`.
 - Personal, direct, and approachable: explain why a technical change matters before how. Opinions backed by observations. Transparent about setbacks.
@@ -110,13 +110,13 @@ The subpages leave the homepage's moon behind: each has its own landmark of the 
 - Chapters with timestamp links that seek the embedded player.
 - "Mentioned in this video" link list extracted from the transcript and description.
 - Series pages that group videos about the same project.
-- An English translation per post (also generated with `gpt-6.1-sol`).
+- An English translation per post (also generated with the latest GPT Sol).
 - Page transitions with the View Transitions API, e.g. a video thumbnail morphing into the blog post header.
 
 **Site**
 
 - A `/uses` page with the owner's tools, maybe as a constellation map that reuses the 22:00 section.
-- A "dev horoscope" for the tech constellations (pre generated with `gpt-6.1-sol`, never at request time).
+- A "dev horoscope" for the tech constellations (pre generated with the latest GPT Sol, never at request time).
 - Merch, Discord emojis, and thumbnail stickers from the mascot model sheet.
 
 ## Open decisions

@@ -4,7 +4,7 @@ import { VIDEO_ID_PATTERN } from '#lib/home/sections/cinema/thumbnail.ts';
 
 /**
  * Post frontmatter (`src/content/blog/<slug>.md`, one per video; docs/ARCHITECTURE.md#blog-pipeline-proposed). All visitor
- * text is written by gpt-6.1-sol, except the transcript (the video's own).
+ * text is written by a GPT Sol model, except the transcript (the video's own).
  */
 export const POST_FORMATS = ['project', 'ai-test', 'ai-news', 'business'] as const;
 export type PostFormat = (typeof POST_FORMATS)[number];
@@ -49,7 +49,8 @@ export const PostFrontmatterSchema = v.object({
 	 * the sitemap and the language link under the title; the blog index then shows each visitor one version per video.
 	 */
 	translationOf: v.optional(v.pipe(v.string(), v.regex(SLUG_PATTERN))),
-	generatedBy: v.literal('gpt-6.1-sol'),
+	/** The exact GPT Sol model that wrote the text (AGENTS.md: the latest one at the time); shown under the post. */
+	generatedBy: v.pipe(v.string(), v.regex(/^gpt-\d+(\.\d+)*-sol$/)),
 	/** Drafts are only listed and built in dev. */
 	draft: v.optional(v.boolean(), false)
 });
