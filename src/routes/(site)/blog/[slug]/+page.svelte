@@ -213,13 +213,13 @@
 	<!-- The art of the section breaks (static, from section-breaks.ts) -->
 	{@html breakSheet}
 	<!-- Without scripts the painted breaks load right away -->
-	<noscript
-		><style>
+	<noscript>
+		<style>
 			.prose-post hr::after {
 				background-image: var(--art) !important;
 			}
-		</style></noscript
-	>
+		</style>
+	</noscript>
 </svelte:head>
 
 <!-- Reading progress hairline: CSS scroll timeline, no JS; absent where unsupported -->

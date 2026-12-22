@@ -191,8 +191,10 @@
 							target="_blank"
 							rel="noopener me"
 							class="rounded-sm outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
-							aria-label={m.stats_profile_open({ platform: row.social.name })}>{row.social.name}</a
+							aria-label={m.stats_profile_open({ platform: row.social.name })}
 						>
+							{row.social.name}
+						</a>
 					{:else}
 						{row.social.name}
 					{/if}

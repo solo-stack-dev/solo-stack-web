@@ -2,7 +2,7 @@
 import { env } from 'cloudflare:workers';
 import type { ContactMessage } from './schema.ts';
 
-/** Must be on a domain onboarded to Cloudflare Email Sending; pinned by `allowed_sender_addresses` of `CONTACT_EMAIL` (`wrangler.jsonc`). */
+/** Must be on a domain onboarded to Cloudflare Email Sending; pinned by `allowedSenderAddresses` of `CONTACT_EMAIL` (`cloudflare.config.ts`). */
 const FROM = { email: 'contact@solo-stack.dev', name: 'solo-stack.dev Kontakt' } as const;
 
 /**

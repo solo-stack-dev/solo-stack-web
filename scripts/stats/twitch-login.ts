@@ -4,7 +4,7 @@
  * access token, and a Worker cannot update its own secrets, so the token pair lives in KV (`stats:twitch-token`) and the
  * collector rotates it there.
  *
- *   pnpm stats:twitch-login                    local KV (.wrangler/state, used by `pnpm stats:dev` and `pnpm dev`)
+ *   pnpm stats:twitch-login                    local KV (.cloudflare/state, used by `pnpm stats:dev` and `pnpm dev`)
  *   pnpm stats:twitch-login --env staging      staging KV (remote)
  *   pnpm stats:twitch-login --env production   production KV (remote)
  *
@@ -70,11 +70,15 @@ async function exchange(code: string) {
 	const file = join(dir, 'token.json');
 	try {
 		writeFileSync(file, JSON.stringify(token), { mode: 0o600 });
-		const where = target === 'local' ? ['--local'] : ['--remote', '--env', target];
-		const put = spawnSync('pnpm', ['exec', 'wrangler', 'kv', 'key', 'put', TWITCH_TOKEN_KEY, '--path', file, '--binding', 'KV', '-c', 'wrangler.jsonc', ...where], {
-			stdio: 'inherit',
-			shell: process.platform === 'win32'
-		});
+		const where = target === 'local' ? ['--local', '--persist-to', '.cloudflare/state'] : ['--remote', '--env', target];
+		const put = spawnSync(
+			'pnpm',
+			['exec', 'wrangler', 'kv', 'key', 'put', TWITCH_TOKEN_KEY, '--path', file, '--binding', 'KV', '-c', 'workers/stats-collector/wrangler.jsonc', ...where],
+			{
+				stdio: 'inherit',
+				shell: process.platform === 'win32'
+			}
+		);
 		if (put.status !== 0) throw new Error('wrangler kv key put failed');
 	} finally {
 		rmSync(dir, { recursive: true, force: true });

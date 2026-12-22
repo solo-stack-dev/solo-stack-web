@@ -16,14 +16,6 @@ const origins: Record<string, string> = {
 	production: 'https://solo-stack.dev'
 };
 
-// Wrangler environment per build mode. The adapter builds through Cloudflare's Vite plugin, which bakes the environment's
-// bindings and routes into the generated Worker config (`.wrangler/deploy/config.json` points `wrangler deploy` at it), so
-// the environment is picked here at build time, not with `wrangler deploy --env`. `dev` and `preview` use the top level.
-const cloudflareEnvs: Record<string, string> = {
-	staging: 'staging',
-	production: 'production'
-};
-
 // enhanced-img encodes AVIF + WebP + a fallback, and the fallback is PNG for every image with alpha (JPEG otherwise):
 // about 50 MB of files no browser fetches, since every supported browser takes WebP. Appending `format=avif;webp` to
 // every enhanced import (an explicit `format` wins over the plugin's defaults) makes WebP the `<img>` fallback.
@@ -44,9 +36,6 @@ function enhancedImagesWithoutLegacyFallback(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-	// Read by the Cloudflare Vite plugin's config hook, which runs after this function; a CLOUDFLARE_ENV from the shell wins
-	if (cloudflareEnvs[mode]) process.env.CLOUDFLARE_ENV ??= cloudflareEnvs[mode];
-
 	return {
 		build: {
 			rolldownOptions: {
@@ -54,6 +43,8 @@ export default defineConfig(({ mode }) => {
 				plugins: mode === 'analyze' ? [bundleAnalyzerPlugin({ format: 'md' /* or 'json' */ })] : []
 			}
 		},
+		// Server source maps are uploaded with the Worker, so stack traces in the logs are remapped
+		environments: { ssr: { build: { sourcemap: true } } },
 		plugins: [
 			enhancedImagesWithoutLegacyFallback(),
 			enhancedImages(),
@@ -67,8 +58,7 @@ export default defineConfig(({ mode }) => {
 				},
 				adapter: adapter(),
 				experimental: { remoteFunctions: true },
-				paths: { origin: origins[mode] },
-				inspector: true
+				paths: { origin: origins[mode] }
 			}),
 
 			// Options (strategy, outdir, …) live in project.inlang/paraglide.config.ts, shared with the CLI

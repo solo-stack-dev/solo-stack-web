@@ -251,13 +251,13 @@
 
 	<div class="intro">
 		<h1 id="home-hero-title">
-			<span class="solo"
-				>SOLO<svg class="sparks" viewBox="0 0 80 80" aria-hidden="true">
+			<span class="solo">
+				SOLO<svg class="sparks" viewBox="0 0 80 80" aria-hidden="true">
 					<use href="#hero-star" transform="translate(30 42) scale(1.55)" />
 					<use href="#hero-star" transform="translate(58 15) scale(.62)" />
 					<use href="#hero-star" transform="translate(65 61) scale(.42)" />
-				</svg></span
-			>
+				</svg>
+			</span>
 			<span class="stack">STACK</span>
 		</h1>
 		<p class="tagline label">{m.home_hero_tagline()}</p>

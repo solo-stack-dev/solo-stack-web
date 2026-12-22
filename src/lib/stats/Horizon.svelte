@@ -80,15 +80,15 @@
 			<div class="ledger mt-1 mb-3 max-h-72 max-w-md overflow-auto text-muted-foreground">
 				<table class="w-full text-left text-xs tabular-nums">
 					<thead class="sticky top-0 bg-background">
-						<tr class="border-b border-foreground/25"
-							><th class="py-2 pr-4 font-medium">{m.stats_table_date()}</th><th class="py-2 text-right font-medium">{m.stats_kpi_reach()}</th></tr
-						>
+						<tr class="border-b border-foreground/25">
+							<th class="py-2 pr-4 font-medium">{m.stats_table_date()}</th><th class="py-2 text-right font-medium">{m.stats_kpi_reach()}</th>
+						</tr>
 					</thead>
 					<tbody>
 						{#each values as value, index (index)}
-							<tr class="border-b border-dashed border-foreground/12"
-								><td class="py-1.5 pr-4">{formatWeekday(dates[index])}</td><td class="py-1.5 text-right font-mono text-foreground">{formatNumber(value)}</td></tr
-							>
+							<tr class="border-b border-dashed border-foreground/12">
+								<td class="py-1.5 pr-4">{formatWeekday(dates[index])}</td><td class="py-1.5 text-right font-mono text-foreground">{formatNumber(value)}</td>
+							</tr>
 						{/each}
 					</tbody>
 				</table>

@@ -402,16 +402,16 @@
 			</header>
 			<p class="note">{sign.note()}</p>
 			<footer>
-				<a href={sign.href} target={external(sign.href) ? '_blank' : undefined} rel={external(sign.href) ? 'noopener noreferrer' : undefined} class="font-mono"
-					>{m.home_game_stars_link({ name: sign.name() })} →</a
-				>
+				<a href={sign.href} target={external(sign.href) ? '_blank' : undefined} rel={external(sign.href) ? 'noopener noreferrer' : undefined} class="font-mono">
+					{m.home_game_stars_link({ name: sign.name() })} →
+				</a>
 				{#if mode === 'trace'}
 					<button type="button" class="card-button font-mono" onclick={() => engine.next()}>{m.home_game_stars_next()}</button>
 				{:else}
 					<button type="button" class="card-close" aria-label={m.home_game_stars_close()} onclick={() => engine.closeCard()}>
-						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
-							><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" /></svg
-						>
+						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+							<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" />
+						</svg>
 					</button>
 				{/if}
 			</footer>

@@ -10,7 +10,7 @@ SvelteKit 3 + Svelte 5 (runes, experimental `async`, remote functions) on Cloudf
 
 ## Getting started
 
-Requires Node `>=24.18` and pnpm.
+Requires Node `>=26.15.1` and pnpm.
 
 ```sh
 pnpm install
@@ -18,13 +18,13 @@ cp .env.example .env
 pnpm dev
 ```
 
-| Command                     | What it does                                         |
-| --------------------------- | ---------------------------------------------------- |
-| `pnpm dev`                  | Dev server                                           |
-| `pnpm check`                | Type check (also regenerates Worker types)           |
-| `pnpm lint` / `pnpm format` | oxlint / oxfmt                                       |
-| `pnpm build`                | Production build                                     |
-| `pnpm preview`              | Build and run the Worker locally with `wrangler dev` |
+| Command                     | What it does                                 |
+| --------------------------- | -------------------------------------------- |
+| `pnpm dev`                  | Dev server                                   |
+| `pnpm check`                | Type check (also regenerates Worker types)   |
+| `pnpm lint` / `pnpm format` | oxlint / oxfmt                               |
+| `pnpm build`                | Production build                             |
+| `pnpm preview`              | Build and run the Worker locally (`workerd`) |
 
 ## Docs
 

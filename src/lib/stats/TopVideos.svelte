@@ -29,8 +29,9 @@
 							target="_blank"
 							rel="noopener"
 							class="rounded-sm outline-none after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
-							>{video.title}</a
-						>{:else}{video.title}{/if}
+						>
+							{video.title}
+						</a>{:else}{video.title}{/if}
 				</p>
 				<!-- Bar, views and length on one column grid: the numbers never wander with the bar end -->
 				<div class="meta grid items-center gap-x-3">
@@ -40,9 +41,10 @@
 							style:width="{(video.views[period] / max) * 100}%"
 						></span>
 					</span>
-					<span class="text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums"
-						><span class="font-medium text-foreground">{formatNumber(video.views[period])}</span> {m.stats_youtube_views()}</span
-					>
+					<span class="text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+						<span class="font-medium text-foreground">{formatNumber(video.views[period])}</span>
+						{m.stats_youtube_views()}
+					</span>
 					<span class="text-right text-xs text-muted-foreground tabular-nums">{formatDuration(video.durationSeconds)}</span>
 				</div>
 			</div>

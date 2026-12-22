@@ -58,9 +58,9 @@
 		<p class="meta">
 			<time class="item" datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
 			<span class="item">{m.blog_reading_time({ minutes: post.readingMinutes })}</span>
-			<span class="item"
-				>{FORMAT_LABELS[post.format]()}{#if !post.youtubeId}<span class="soon"><span class="spark" aria-hidden="true"></span>{m.blog_card_no_video()}</span>{/if}</span
-			>
+			<span class="item">
+				{FORMAT_LABELS[post.format]()}{#if !post.youtubeId}<span class="soon"><span class="spark" aria-hidden="true"></span>{m.blog_card_no_video()}</span>{/if}
+			</span>
 		</p>
 		<!-- A brushed arrow that walks on hover -->
 		<svg class="go" viewBox="0 0 64 16" aria-hidden="true">

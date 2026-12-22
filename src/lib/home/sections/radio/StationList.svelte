@@ -16,8 +16,8 @@
 </script>
 
 <svelte:head>
-	<noscript
-		><style>
+	<noscript>
+		<style>
 			[data-station-list] {
 				position: relative !important;
 				width: auto !important;
@@ -26,8 +26,8 @@
 				overflow: visible !important;
 				white-space: normal !important;
 			}
-		</style></noscript
-	>
+		</style>
+	</noscript>
 </svelte:head>
 
 <ul class="stations" data-station-list aria-label={m.home_radio_socials_label()}>

@@ -16,14 +16,14 @@
 	"dev": {
 		"port": 8788
 	},
-	// Same bindings as the site (root wrangler.jsonc), per environment; migrations are applied with the site's config
+	// Same bindings as the site (root cloudflare.config.ts), per environment; migrations are applied with the site's config
 	// (`pnpm db:migrate*`). Local: the dummy ids of the site's local state, so
-	// `pnpm stats:dev` (persisting to the root `.wrangler/state`) writes the snapshot `pnpm dev`/`pnpm preview` read.
+	// `pnpm stats:dev` (persisting to the root `.cloudflare/state`) writes the snapshot `pnpm dev`/`pnpm preview` read.
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "solo-stack-web-local",
-			"database_id": "00000000-0000-0000-0000-000000000000"
+			"database_id": "00000000-0000-4000-8000-000000000000"
 		}
 	],
 	"kv_namespaces": [

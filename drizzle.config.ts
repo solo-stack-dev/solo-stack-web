@@ -1,5 +1,5 @@
 /**
- * drizzle-kit config (docs/ARCHITECTURE.md#database). drizzle-kit only *generates* migrations here; Wrangler
+ * drizzle-kit config (docs/ARCHITECTURE.md#database). drizzle-kit only *generates* migrations here; `cf d1`
  * applies them (`pnpm db:migrate*`), so no credentials are needed.
  */
 import { defineConfig } from 'drizzle-kit';
