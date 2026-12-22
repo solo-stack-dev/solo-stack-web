@@ -9,8 +9,6 @@
 	import NightShift from '#lib/home/sections/night-shift/NightShift.svelte';
 	import Radio from '#lib/home/sections/radio/Radio.svelte';
 	import Sunrise from '#lib/home/sections/sunrise/Sunrise.svelte';
-	import DawnBank from '#lib/home/shared/DawnBank.svelte';
-	import Mist from '#lib/home/shared/Mist.svelte';
 
 	const canonical = $derived(new URL(page.url.pathname, page.url.origin).href);
 </script>
@@ -27,24 +25,13 @@
 	<meta name="twitter:card" content="summary" />
 </svelte:head>
 
-<!--
-	One night, dusk → sunrise. Order must match NIGHT_HOURS in src/lib/home/night.ts.
-	Transitions (docs/HOMEPAGE-DEV.md §6.5): hero → making is the ink-wash edge owned by Making, cinema → sunrise the dawn cloud
-	bank. Every other boundary is a strip of plain starry sky (`--section-air`) with one faint painted mist in it: each scene
-	gets room before the next one starts, and no boundary carries more than that one soft layer.
--->
+<!-- One night on one sheet of paper, moonrise → sunrise. Order must match NIGHT_HOURS in src/lib/home/night.ts. -->
 <NightPage>
 	<Hero />
-	<Making />
-	<Mist variant="dusk" air="var(--section-air)" height="clamp(8rem, 18vw, 17rem)" opacity={0.2} gaps={[18, 64]} />
-	<NightShift />
-	<Mist variant="night" air="var(--section-air)" height="clamp(8rem, 18vw, 17rem)" opacity={0.18} gaps={[40, 86]} mirror />
-	<Radio />
-	<Mist variant="night" air="var(--section-air)" height="clamp(8rem, 18vw, 17rem)" opacity={0.18} gaps={[30, 72]} offset={37} />
-	<Game />
-	<!-- the cinema brings its own open sky above its stage, so this boundary adds only a little -->
-	<Mist variant="predawn" air="calc(var(--section-air) * 0.4)" height="clamp(8rem, 18vw, 17rem)" opacity={0.2} gaps={[24, 58]} mirror />
 	<Cinema />
-	<DawnBank />
+	<Making />
+	<NightShift />
+	<Radio />
+	<Game />
 	<Sunrise />
 </NightPage>

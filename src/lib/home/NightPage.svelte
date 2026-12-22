@@ -1,38 +1,25 @@
 <!--
 	@component
-	Homepage frame: fixed sky that follows the night, paper grain, stars, shooting stars, nav + phone menu overlay.
-	Sections render as children, in NIGHT_HOURS order.
+	Homepage frame: one night on one sheet of ink paper (the site's own `--surface-mottle` tiles), stars, shooting stars, nav + phone
+	menu overlay, paper grain. Sections render as children, in NIGHT_HOURS order, on a transparent ground: the paper behind them
+	never changes, so there is no boundary to hide between two scenes. Only the sunrise paints its own sky over it.
 
-	`--night` (docs/HOMEPAGE-DEV.md): page scroll progress 0…1 on this wrapper, inherited by every section. Driven by
-	`animation-timeline: scroll(root)` where supported and motion is allowed, else by a rAF-throttled scroll listener.
-	Sky: one full-viewport layer per hour, each fading in between its measured start and stop (exact linear blend; curve
-	rules in night.ts), re-measured on resize. `--dawn` (0…1): progress of the last blend (butter paper).
+	The wrapper carries `dark`: the homepage is always night and shares the dark tokens of the site pages.
 
-	Also provides the transition masks of shared/transitions.ts as `url()` vars and the `[data-feather]` helper (below).
-
-	Chrome that follows the art underneath:
-	- The nav sits on open sky at the top and regains its painted backdrop when scrolled.
-	- Global shooting stars pause while the hero covers the sky (it has its own); the star field stops twinkling while the
-	  hero fills the viewport (its 20 fps full-screen canvas would redraw unseen).
-	- The nav switches to dark ink only once sunrise paper is under it, tracked via `#sunrise [data-night-edge]`
-	  (fallback `#sunrise .night`).
-	- `html[data-night-end]` while the sunrise is on screen: bottom overscroll shows butter paper, top overscroll night.
+	Layout helpers for every section (utilities in layout.css): `home-frame` (the one content column),
+	`night-heading` (the one headline), `home-lead` (the quiet line under it).
 -->
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
-	import { on } from 'svelte/events';
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SiteNav from '#lib/components/site/SiteNav.svelte';
 	import { SITE_LINKS, siteCurrent, siteHref } from '#lib/components/site/links.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Eggs from './eggs/Eggs.svelte';
-	import { NIGHT_HOURS, NIGHT_HOUR_ATTR, skyBackground, type NightHourDef } from './night.ts';
 	import PaperGrain from './shared/PaperGrain.svelte';
 	import ShootingStars from './shared/ShootingStars.svelte';
 	import StarField from './shared/StarField.svelte';
-	import { reducedMotion } from './shared/motion.svelte.ts';
-	import { belowFold } from './shared/deferred.svelte.ts';
-	import { TRANSITION_MASKS, transitionMaskVars } from './shared/transitions.ts';
+	import { inView } from './shared/motion.svelte.ts';
 
 	interface Props {
 		children: Snippet;
@@ -40,172 +27,13 @@
 
 	let { children }: Props = $props();
 
-	/** Fallback when the sunrise night edge has no `data-edge-clear`: fraction of its height below which its ink is gone. */
-	const SUNRISE_EDGE_CLEAR = 0.72;
-
-	const hours: readonly NightHourDef[] = NIGHT_HOURS;
 	/** Menu pages (phones; from 48rem they are inline in the bar): all but Start, the homepage itself. */
 	const pages = SITE_LINKS.filter((link) => link.id !== 'home');
-	const maskVars = transitionMaskVars({ deferred: true });
-	// Only the night shift uses this mask: it loads after the hero moon (belowFold); without JS the <noscript> style sets it.
-	const washSpreadDown = `url("${TRANSITION_MASKS.washSpreadDown}")`;
-	$effect(() => belowFold.arm());
-	const last = NIGHT_HOURS.length - 1;
 
-	let wrapper: HTMLDivElement;
-	let header = $state<HTMLElement>();
 	let menu: HTMLDialogElement;
 	let menuOpen = $state(false);
-	// The page loads at the top, so the hero covers the sky (and fills the viewport) until the observers say otherwise.
-	let heroCovers = $state(true);
-	let heroFills = $state(true);
-	let navOnPaper = $state(false);
-	/** Butter paper has reached the middle of the viewport: the stars have faded out and stop twinkling. */
-	let skyOnPaper = $state(false);
-	// Evenly spaced until measured on the client. stops[k]: hour k fully reached; starts[k]: its blend begins.
-	let stops = $state<number[]>(NIGHT_HOURS.map((_, index) => index / last));
-	let starts = $state<number[]>(NIGHT_HOURS.map((_, index) => Math.max(0, index - 1) / last));
-
-	const sections = () => Array.from(wrapper.querySelectorAll<HTMLElement>(`[${NIGHT_HOUR_ATTR}]`));
-	const byId = (id: string) => wrapper.querySelector<HTMLElement>(`#${id}[${NIGHT_HOUR_ATTR}]`);
-
-	// stop = scroll progress at which the section's center meets the viewport center.
-	function measureStops() {
-		const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-		const elements = sections();
-		if (elements.length !== NIGHT_HOURS.length) return;
-		let previous = 0;
-		const nextStarts = [0];
-		const nextStops = elements.map((element, index) => {
-			if (index === 0) return 0;
-			const top = element.getBoundingClientRect().top + window.scrollY;
-			const center = top + element.offsetHeight / 2 - window.innerHeight / 2;
-			const entered = (top - window.innerHeight) / maxScroll;
-			const start = hours[index].from === 'enter' ? Math.max(previous, entered) : previous;
-			previous = Math.max(previous, Math.min(1, center / maxScroll));
-			nextStarts.push(Math.min(start, previous));
-			return previous;
-		});
-		// New arrays re-render the sky layers and `--dawn-from/to`, which every element inherits: write only real changes.
-		if (!sameValues(stops, nextStops)) stops = nextStops;
-		if (!sameValues(starts, nextStarts)) starts = nextStarts;
-	}
-
-	const sameValues = (a: number[], b: number[]) => a.length === b.length && a.every((value, index) => value === b[index]);
-
-	$effect(() => {
-		// One measurement per frame: a window resize also fires the ResizeObserver.
-		let frame = 0;
-		const schedule = () => {
-			if (!frame)
-				frame = requestAnimationFrame(() => {
-					frame = 0;
-					measureStops();
-				});
-		};
-		const observer = new ResizeObserver(schedule);
-		observer.observe(wrapper);
-		const offResize = on(window, 'resize', schedule, { passive: true });
-		// untracked: `stops`/`starts` must not become dependencies
-		untrack(measureStops);
-		return () => {
-			observer.disconnect();
-			offResize();
-			cancelAnimationFrame(frame);
-		};
-	});
-
-	// Fallback --night driver: no scroll timelines, or reduced motion (the global guard would freeze the animation).
-	$effect(() => {
-		const cssDriven = CSS.supports('animation-timeline: scroll()') && !reducedMotion.current;
-		if (cssDriven) {
-			wrapper.style.removeProperty('--night');
-			return;
-		}
-		let frame = 0;
-		const update = () => {
-			frame = 0;
-			const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-			wrapper.style.setProperty('--night', Math.min(1, Math.max(0, window.scrollY / maxScroll)).toFixed(4));
-		};
-		const schedule = () => {
-			if (!frame) frame = requestAnimationFrame(update);
-		};
-		const offScroll = on(window, 'scroll', schedule, { passive: true });
-		const offResize = on(window, 'resize', schedule, { passive: true });
-		update();
-		return () => {
-			offScroll();
-			offResize();
-			cancelAnimationFrame(frame);
-		};
-	});
-
-	// heroCovers = hero in the top 40 % of the viewport. Also pauses global shooting stars: unseen behind the opaque hero,
-	// their events would make the hero mascot look up at nothing.
-	$effect(() => {
-		const hero = byId('hero');
-		if (!hero) {
-			heroCovers = false;
-			heroFills = false;
-			return;
-		}
-		const observer = new IntersectionObserver(([entry]) => (heroCovers = entry.isIntersecting), { rootMargin: '0px 0px -60% 0px' });
-		// The hero starts at the page top, so reaching the bottom 1 % of the viewport means it fills it.
-		const fills = new IntersectionObserver(([entry]) => (heroFills = entry.isIntersecting), { rootMargin: '-99% 0px 0px 0px' });
-		observer.observe(hero);
-		fills.observe(hero);
-		return () => {
-			observer.disconnect();
-			fills.disconnect();
-		};
-	});
-
-	// Sunrise: overscroll color, and nav ink that follows the paper under it (not the page progress).
-	$effect(() => {
-		const sunrise = byId('sunrise');
-		if (!sunrise) return;
-		const root = document.documentElement;
-		const edge = sunrise.querySelector<HTMLElement>('[data-night-edge]') ?? sunrise.querySelector<HTMLElement>('.night');
-		const clear = Number(edge?.dataset.edgeClear) || SUNRISE_EDGE_CLEAR;
-		let frame = 0;
-		let stopTracking: (() => void) | undefined;
-
-		const update = () => {
-			frame = 0;
-			const section = sunrise.getBoundingClientRect();
-			const box = edge?.getBoundingClientRect();
-			// The paper starts below the cleared part of the night edge (or at the section top without an edge).
-			const paperTop = Math.max(section.top, box ? box.top + box.height * clear : section.top);
-			navOnPaper = paperTop < (header?.offsetHeight ?? 0) * 0.75;
-			skyOnPaper = paperTop < window.innerHeight / 2 - 80;
-		};
-		const schedule = () => {
-			if (!frame) frame = requestAnimationFrame(update);
-		};
-
-		const observer = new IntersectionObserver(([entry]) => {
-			stopTracking?.();
-			stopTracking = undefined;
-			if (entry.isIntersecting) {
-				root.dataset.nightEnd = '';
-				const offs = [on(window, 'scroll', schedule, { passive: true }), on(window, 'resize', schedule, { passive: true }), on(window, 'scrollend', schedule)];
-				stopTracking = () => offs.forEach((off) => off());
-				update();
-			} else {
-				delete root.dataset.nightEnd;
-				navOnPaper = false;
-				skyOnPaper = false;
-			}
-		});
-		observer.observe(sunrise);
-		return () => {
-			observer.disconnect();
-			stopTracking?.();
-			cancelAnimationFrame(frame);
-			delete root.dataset.nightEnd;
-		};
-	});
+	/** The sunrise covers the sky: the stars behind it stop twinkling. */
+	let dawn = $state(false);
 
 	function openMenu() {
 		menu.showModal();
@@ -217,35 +45,15 @@
 	}
 </script>
 
-<svelte:head>
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -- build-time asset URL -->
-	<noscript>{@html `<style>[data-night-page]{--wash-spread-down:${washSpreadDown} !important}</style>`}</noscript>
-</svelte:head>
-
-<div
-	bind:this={wrapper}
-	class="night-page"
-	data-night-page
-	data-hero-covers={heroCovers ? '' : undefined}
-	style:--dawn-from={starts[last]}
-	style:--dawn-to={stops[last]}
-	style={maskVars}
-	style:--wash-spread-down={belowFold.rest ? washSpreadDown : 'none'}
->
+<div class="night-page dark" data-night-page>
 	<div class="sky" aria-hidden="true">
-		<div class="sky-layer" style:background={skyBackground(hours[0])}></div>
-		{#each hours.slice(1) as hour, index (hour.id)}
-			<div class="sky-layer is-blend" style:background={skyBackground(hour)} style:--from={starts[index + 1]} style:--to={stops[index + 1]}></div>
-		{/each}
-		<div class="sky-stars">
-			<StarField twinkle={!heroFills && !skyOnPaper} />
-			<ShootingStars enabled={!heroCovers} />
-		</div>
+		<StarField twinkle={!dawn} />
+		<ShootingStars enabled={!dawn} />
 	</div>
 
 	<a class="skip-link" href="#main">{m.home_nav_skip()}</a>
 
-	<SiteNav variant="night" bind:ref={header} tone={navOnPaper ? 'paper' : 'night'} wordmarkHref="#hero">
+	<SiteNav variant="night" wordmarkHref="#hero">
 		{#snippet actions()}
 			<button
 				type="button"
@@ -283,6 +91,8 @@
 
 	<main id="main" class="night-main">
 		{@render children()}
+		<!-- The last screen is the sunrise -->
+		<span class="dawn-line" aria-hidden="true" {@attach inView((visible) => (dawn = visible))}></span>
 	</main>
 
 	<Eggs />
@@ -294,70 +104,26 @@
 	.night-page {
 		position: relative;
 		isolation: isolate;
-		/* Progress of the last sky blend (butter paper): 0 through the night, 1 at the page end */
-		--dawn: clamp(0, (var(--night) - var(--dawn-from, 0.9)) / max(0.0001, var(--dawn-to, 1) - var(--dawn-from, 0.9)), 1);
-		/* Ink readable on the sky: cream at night, anthracite once the paper is bright (06:00) */
-		--night-ink: color-mix(in oklab, var(--color-cream), var(--color-night) calc(clamp(0, (var(--dawn) - 0.6) * 2.5, 1) * 100%));
 		color: var(--color-cream);
+		--focus-ring: var(--color-butter);
 	}
 
-	/* Feathered plate edges (docs/HOMEPAGE-DEV.md §6.5): painted soft edge over the top `--feather-top` / bottom
-	   `--feather-bottom` (lengths, default 0), solid between (1px overlap avoids a hairline). Owns the element's `mask`. */
-	.night-page :global([data-feather]) {
-		mask:
-			var(--feather-up) top / 100% var(--feather-top, 0px) no-repeat,
-			linear-gradient(#000 0 0) left 0 top calc(var(--feather-top, 0px) - 1px) / 100% calc(100% - var(--feather-top, 0px) - var(--feather-bottom, 0px) + 2px) no-repeat,
-			var(--feather-down) bottom / 100% var(--feather-bottom, 0px) no-repeat;
-	}
-
-	@supports (animation-timeline: scroll()) {
-		@media (prefers-reduced-motion: no-preference) {
-			.night-page {
-				animation: night-progress linear both;
-				animation-timeline: scroll(root block);
-			}
-		}
-	}
-
-	@keyframes night-progress {
-		from {
-			--night: 0;
-		}
-		to {
-			--night: 1;
-		}
-	}
-
-	/* Sky ------------------------------------------------------------------------------------------------------ */
-
+	/* Fixed, so the paper costs nothing while scrolling and the sections pass over one still sky */
 	.sky {
 		position: fixed;
 		inset: 0;
 		z-index: 0;
 		pointer-events: none;
-	}
-
-	.sky-layer {
-		position: absolute;
-		inset: 0;
-	}
-
-	.is-blend {
-		opacity: clamp(0, (var(--night) - var(--from)) / max(0.0001, var(--to) - var(--from)), 1);
-	}
-
-	.sky-stars {
-		position: absolute;
-		inset: 0;
-		/* Stars fade in after the hero and retreat as the butter paper arrives */
-		opacity: calc(min(1, 0.55 + var(--night) * 3) * (1 - var(--dawn)));
+		background:
+			var(--surface-mottle-a) 0 0 / 704px 704px,
+			var(--surface-mottle-b) 37% 0 / 1088px 1088px,
+			var(--background);
 	}
 
 	.night-main {
 		position: relative;
 		z-index: 1;
-		/* Mist strips are wider than the page; without this, phones zoom out to fit them. `clip`, not `hidden`: no scroll
-		   container, so sticky stages keep working. */
+		/* `clip`, not `hidden`: no scroll container */
 		overflow-x: clip;
 	}
 
@@ -365,19 +131,7 @@
 		z-index: 3;
 	}
 
-	.night-page :global(.night-heading) {
-		font-size: clamp(1.65rem, 3.1vw, 3rem);
-		font-weight: 800;
-		line-height: 1.08;
-		text-transform: none;
-	}
-
 	/* Nav ------------------------------------------------------------------------------------------------------ */
-
-	/* The hero reserves dark sky for the entire header. Keep the shared nav's contrast treatment over the scenes below. */
-	.night-page :global(.site-nav) {
-		padding-inline: clamp(0rem, 3vw - 1.44rem, 4rem);
-	}
 
 	.night-page :global(.site-nav:not([data-scrolled])::before) {
 		opacity: 0;
@@ -434,6 +188,14 @@
 		}
 	}
 
+	.dawn-line {
+		position: absolute;
+		bottom: 0;
+		width: 1px;
+		height: 60svh;
+		pointer-events: none;
+	}
+
 	.skip-link {
 		position: fixed;
 		z-index: 5;
@@ -483,11 +245,6 @@
 	   the dialog can hand focus back to it on close) */
 	.menu-button.is-open {
 		opacity: 0;
-	}
-
-	:global(.site-nav[data-tone='paper']) .menu-button:hover {
-		color: inherit;
-		opacity: 0.7;
 	}
 
 	.menu-icon,
@@ -551,7 +308,6 @@
 			color-mix(in oklab, var(--color-ink) 97%, transparent);
 		backdrop-filter: blur(1.25rem) saturate(0.7);
 		color: var(--color-cream);
-		--focus-ring: var(--color-butter);
 		--focus-halo: color-mix(in oklab, var(--color-butter) 55%, transparent);
 	}
 

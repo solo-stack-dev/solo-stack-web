@@ -1,7 +1,14 @@
 <!--
 	@component
-	Moonrise. The painting scales with the hero, independently of the links. The moon, cloud seat and mascot
-	share one square so the composition survives the switch from landscape to portrait.
+	Moonrise. The wordmark stands across the whole valley and the moon rises behind STACK: outside the moon the letters are cream
+	paper, inside it they are ink, so the word turns from light to dark as the moon comes up. The mascot sits on the word with the
+	laptop: solo, on the stack.
+
+	How the split works: the word is set twice on the same spot. The ink copy lives in a round window that is exactly the moon's
+	circle; the window moves with the moon and its content moves back by the same amount (two transforms, compositor only), so the
+	letters stay still while the light passes through them. Same for the pointer parallax.
+
+	Nothing here moves with scroll (the owner found scroll-coupled layers laggy). Reduced motion: the moon is up.
 -->
 <script lang="ts">
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -9,72 +16,35 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { m } from '#lib/paraglide/messages.js';
 	import { linkedSocials, YOUTUBE_CHANNEL_URL } from '#lib/home/data/socials.ts';
-	import { SCENES } from '#lib/home/shared/SceneLabel.svelte';
+	import type { SectionId } from '#lib/home/night.ts';
 	import BrandIcon from '#lib/home/sections/radio/BrandIcon.svelte';
 	import LazyMount from '#lib/home/shared/LazyMount.svelte';
-	import ShootingStars, { SHOOTING_STAR_EVENT } from '#lib/home/shared/ShootingStars.svelte';
-	import StarField from '#lib/home/shared/StarField.svelte';
+	import { SHOOTING_STAR_EVENT } from '#lib/home/shared/ShootingStars.svelte';
 	import { lcpImage } from '#lib/home/shared/deferred.svelte.ts';
 	import { InView, RafLoop, pageVisibility, reducedMotion } from '#lib/home/shared/motion.svelte.ts';
-	import { ART_CROPS } from './art.ts';
-	import landscape from '#lib/home/sections/cinema/assets/cinema-landscape.webp?w=1920;1440;1080;828&quality=48&enhanced';
-	import landscapeMobile from '#lib/home/sections/cinema/assets/cinema-landscape-mobile.webp?w=1080;828;640&quality=48&enhanced';
-	import clouds1 from './assets/hero-clouds-1.webp?w=1280;960;640&quality=48&enhanced';
-	import clouds2 from './assets/hero-clouds-2.webp?w=960;640;420&quality=45&enhanced';
-	import clouds3 from './assets/hero-clouds-3.webp?w=960;640;420&quality=45&enhanced';
+	import { MOON_ART } from './art.ts';
 	import moonDisc from './assets/hero-moon-disc.webp?w=1520;1200;900;640;420&quality=44&enhanced';
-	import mascot from './assets/mascot-hero-moonrim.webp?w=640;480;320;240&quality=60&enhanced';
-	import mascotGolden from './assets/mascot-golden.webp?w=640;480;320;240&quality=60&enhanced';
-	import cloudSeat from './assets/hero-cloud-seat.webp?w=640;420;280&quality=50&enhanced';
+	import mascot from './assets/hero-mascot-stack.webp?w=640;480;320;200&quality=70&enhanced';
+	import ridgeNear from './assets/hero-ridge-near.webp?w=2172;1600;1080&quality=60&enhanced';
+	import ridgeFar from './assets/hero-ridge-far.webp?w=2172;1600;1080&quality=55&enhanced';
 
 	const profiles = linkedSocials().filter(({ id }) => ['github', 'instagram', 'tiktok', 'x'].includes(id));
 
-	// --- Painted layer geometry (master px → layout), from the crop rects in art.ts -----------------------------
+	const scenes: { id: SectionId; label: () => string }[] = [
+		{ id: 'cinema', label: m.home_hero_cinema },
+		{ id: 'making', label: m.home_hero_making },
+		{ id: 'night-shift', label: m.home_hero_nightshift },
+		{ id: 'radio', label: m.home_hero_radio },
+		{ id: 'game', label: m.home_hero_game }
+	];
 
-	/** The moon circle in the disc master (docs/art/hero/README.md): center (1024, 1024), radius 928 of 2048². */
-	const DISC = { cx: 1024, cy: 1024, r: 928 };
-	const discCrop = ART_CROPS['hero-moon-disc'].crop;
-	/** The cropped disc image (it includes the painted halo) relative to the moon box (= the circle's square), in %. */
+	/** The painted disc (with its halo) relative to the moon's circle, in % of the circle's box. */
 	const discBox = {
-		left: (((discCrop.left - DISC.cx) / DISC.r + 1) / 2) * 100,
-		top: (((discCrop.top - DISC.cy) / DISC.r + 1) / 2) * 100,
-		size: (discCrop.width / DISC.r / 2) * 100
+		left: ((MOON_ART.crop.left - MOON_ART.cx) / MOON_ART.r + 1) * 50,
+		top: ((MOON_ART.crop.top - MOON_ART.cy) / MOON_ART.r + 1) * 50,
+		size: (MOON_ART.crop.size / MOON_ART.r) * 50
 	};
-
-	/** Seat contact in mascot master px (docs/art/mascot/README.md); mascotRig turns it into % of the cropped image. */
-	const MASCOT_SEAT = { x: 740, y: 980 };
-	const mascotCrop = ART_CROPS['mascot-hero-moonrim'].crop;
-	const mascotRig = {
-		aspect: mascotCrop.width / mascotCrop.height,
-		sitX: ((MASCOT_SEAT.x - mascotCrop.left) / mascotCrop.width) * 100,
-		sitY: ((MASCOT_SEAT.y - mascotCrop.top) / mascotCrop.height) * 100
-	};
-
-	/**
-	 * The cloud the mascot sits on (docs/art/hero/README.md, cloud-seat registration): its dent (1164, 435) in cloud master px meets the
-	 * mascot seat. CLOUD_SCALE = cloud master px per mascot master px, from the registration preview (758/2048 ÷ 594/1024).
-	 */
-	const CLOUD_DENT = { x: 1164, y: 435 };
-	const CLOUD_SCALE = 0.638;
-	const cloudCrop = ART_CROPS['hero-cloud-seat'].crop;
-	const cloudRig = {
-		/** % of the mascot box width */
-		width: ((cloudCrop.width * CLOUD_SCALE) / mascotCrop.width) * 100,
-		/** % of the cloud image itself */
-		dentX: ((CLOUD_DENT.x - cloudCrop.left) / cloudCrop.width) * 100,
-		dentY: ((CLOUD_DENT.y - cloudCrop.top) / cloudCrop.height) * 100
-	};
-
 	const pct = (value: number) => `${value.toFixed(3)}%`;
-
-	// Mirror the moon square and its child layers in CSS. The cropped disc includes its painted halo.
-	const sizes = (scale: number) => {
-		const length = (w: number, h: number) => `min(${Math.ceil(w * scale)}vw, ${Math.ceil(h * scale)}vh)`;
-		const tall = length(78, 40);
-		return `(max-aspect-ratio: 1/1) ${tall}, (max-width: 35rem) ${tall}, ${length(39, 62)}`;
-	};
-	const mascotScale = 0.46;
-	const mascotSize = sizes(mascotScale);
 
 	// --- 3D moon (lazy) -----------------------------------------------------------------------------------------
 
@@ -110,7 +80,7 @@
 		if (!use3D) threeReady = false;
 	});
 
-	// --- Parallax (pointer only: nothing in the hero moves with scroll, the owner found scroll-coupled layers laggy) ---------
+	// --- Parallax (pointer only) --------------------------------------------------------------------------------
 
 	let hero: HTMLElement;
 	const visible = new InView();
@@ -125,8 +95,8 @@
 			parallax.paused = true;
 			return;
 		}
-		current.x += (target.x - current.x) * 0.08;
-		current.y += (target.y - current.y) * 0.08;
+		current.x += (target.x - current.x) * 0.06;
+		current.y += (target.y - current.y) * 0.06;
 		hero.style.setProperty('--px', current.x.toFixed(3));
 		hero.style.setProperty('--py', current.y.toFixed(3));
 	});
@@ -150,7 +120,7 @@
 		);
 	});
 
-	// --- Mascot: leans back and looks up when a shooting star passes --------------------------------------------
+	// --- Mascot: leans back when a shooting star passes ---------------------------------------------------------
 
 	let looking = $state(false);
 
@@ -169,6 +139,8 @@
 	});
 </script>
 
+{#snippet word()}<span>SOLO</span> <span>STACK</span>{/snippet}
+
 <section
 	bind:this={hero}
 	id="hero"
@@ -179,88 +151,42 @@
 	style:--disc-left={pct(discBox.left)}
 	style:--disc-top={pct(discBox.top)}
 	style:--disc-size={pct(discBox.size)}
-	style:--mascot-width={pct(mascotScale * 100)}
 	{@attach visible.attach}
 	{@attach parallax.attach}
 >
-	<div class="painting" aria-hidden="true">
-		<picture>
-			{#each Object.entries(landscapeMobile.sources) as [format, srcset] (format)}
-				<source media="(max-aspect-ratio: 3/4)" type="image/{format}" {srcset} sizes="100vw" />
-			{/each}
-			{#each Object.entries(landscape.sources) as [format, srcset] (format)}
-				<source type="image/{format}" {srcset} sizes="max(100vw, 178vh)" />
-			{/each}
-			<img class="valley" src={landscape.img.src} width={landscape.img.w} height={landscape.img.h} alt="" decoding="async" />
-		</picture>
-		<div class="sky">
-			<StarField density={1.35} brightness={1.2} seed={2000} />
-			<ShootingStars maxY={0.45} enabled={live} />
-		</div>
-
-		<div class={['moon-rig', threeReady && 'is-3d']}>
-			<!-- Fine arcs and a few bright points, registered to the disc even as the moon rises. -->
-			<svg class="orbit" viewBox="0 0 600 600" fill="none" stroke="currentColor">
-				<defs>
-					<path id="hero-star" d="M0 -19 Q1 -2 14 0 Q1 1 0 19 Q-1 1 -14 0 Q-1 -2 0 -19" fill="currentColor" stroke="none" />
-				</defs>
-				<g stroke-width="1" opacity=".58">
-					<path d="M-25 354 A330 330 0 0 1 454 8 M490 30 A330 330 0 0 1 604 428" />
-					<path d="M-42 252 A345 345 0 0 1 120 6 M541 52 A345 345 0 0 1 645 300" stroke-dasharray="1 9" stroke-linecap="round" stroke-width="2.2" />
-				</g>
-				<circle cx="454" cy="8" r="3" fill="currentColor" />
-				<circle cx="-24" cy="237" r="3" fill="currentColor" />
-				<use href="#hero-star" x="48" y="87" />
-				<use href="#hero-star" transform="translate(594 150) scale(.8)" />
-				<use href="#hero-star" transform="translate(632 119) scale(.42)" />
-			</svg>
-			<div class="moon" {@attach lcpImage}>
-				<enhanced:img class="moon-img" src={moonDisc} alt="" sizes={sizes(discBox.size / 100)} fetchpriority="high" />
+	<div class="moon-box" aria-hidden="true">
+		<div class="rising">
+			<div class={['moon', threeReady && 'is-3d']} {@attach lcpImage}>
+				<enhanced:img class="moon-img" src={moonDisc} alt="" sizes="(max-aspect-ratio: 1/1) min(108vw, 60vh), min(50vw, 78vh)" fetchpriority="high" />
 				{#if use3D}
 					<LazyMount load={() => import('./MoonScene.svelte')} props={{ onready: () => (threeReady = true), onlost: () => (threeFailed = true) }} idle class="moon-3d" />
 				{/if}
 			</div>
-			<div class="clouds">
-				<enhanced:img class="cloud wisps" src={clouds2} alt="" sizes={sizes(0.82)} fetchpriority="low" />
-				<enhanced:img class="cloud bank" src={clouds1} alt="" sizes={sizes(1.65)} fetchpriority="low" />
-				<enhanced:img class="cloud front-bank" src={clouds3} alt="" sizes={sizes(0.98)} fetchpriority="low" />
-			</div>
-			<div
-				class={['mascot', { looking }]}
-				data-shiny-art
-				aria-hidden="true"
-				style:--mascot-aspect={mascotRig.aspect.toFixed(4)}
-				style:--sit-x={pct(mascotRig.sitX)}
-				style:--sit-y={pct(mascotRig.sitY)}
-				style:--cloud-w={pct(cloudRig.width)}
-				style:--dent-x={pct(cloudRig.dentX)}
-				style:--dent-y={pct(cloudRig.dentY)}
-			>
-				<div class="mascot-bob">
-					<enhanced:img class="cloud-seat" src={cloudSeat} alt="" sizes={sizes((mascotScale * cloudRig.width) / 100)} />
-					<div class="mascot-figure">
-						<enhanced:img class="mascot-art mascot-normal" src={mascot} alt="" sizes={mascotSize} />
-						<!-- Shiny variant (1 in 4096): lazy and display:none, so the other visitors never download it -->
-						<enhanced:img class="mascot-art mascot-golden" src={mascotGolden} alt="" sizes={mascotSize} loading="lazy" />
-						<span class="laptop-glow"></span>
-					</div>
-				</div>
-			</div>
 		</div>
 	</div>
 
+	<div class="far" aria-hidden="true">
+		<enhanced:img src={ridgeFar} alt="" sizes="max(100vw, 150vh)" fetchpriority="low" />
+	</div>
+
+	<h1 id="home-hero-title" class="word">{@render word()}</h1>
+	<div class="moon-box" aria-hidden="true">
+		<div class="rising window">
+			<div class="still"><div class="word is-ink">{@render word()}</div></div>
+		</div>
+	</div>
+
+	<div class={['mascot', { looking }]} aria-hidden="true">
+		<span class="laptop-glow"></span>
+		<enhanced:img class="mascot-art" src={mascot} alt="" sizes="(max-aspect-ratio: 1/1) 36vw, 17vw" />
+	</div>
+
+	<div class="near" aria-hidden="true">
+		<enhanced:img src={ridgeNear} alt="" sizes="max(100vw, 150vh)" fetchpriority="low" />
+	</div>
+
 	<div class="intro">
-		<h1 id="home-hero-title">
-			<span class="solo">
-				SOLO<svg class="sparks" viewBox="0 0 80 80" aria-hidden="true">
-					<use href="#hero-star" transform="translate(30 42) scale(1.55)" />
-					<use href="#hero-star" transform="translate(58 15) scale(.62)" />
-					<use href="#hero-star" transform="translate(65 61) scale(.42)" />
-				</svg>
-			</span>
-			<span class="stack">STACK</span>
-		</h1>
-		<p class="tagline label">{m.home_hero_tagline()}</p>
+		<p class="lead">{m.home_hero_intro()}</p>
 		<div class="actions">
 			<a class="channel" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">
 				<BrandIcon id="youtube" />
@@ -282,134 +208,84 @@
 
 	<nav class="scenes" aria-label={m.home_hero_sections()}>
 		<ul>
-			{#each SCENES as scene (scene.id)}
-				<li>
-					<a href="#{scene.id}">
-						<scene.icon size={21} strokeWidth={1.8} aria-hidden="true" />
-						<span class="full">{scene.label()}</span>
-						<span class="short">{scene.short()}</span>
-					</a>
-				</li>
+			{#each scenes as scene (scene.id)}
+				<li><a href="#{scene.id}">{scene.label()}</a></li>
 			{/each}
 		</ul>
 	</nav>
 </section>
 
 <style>
+	/*
+	 * One composition, measured in the wordmark's own size. `--word-w`: width of the set word in em (Geist 900, wordmark
+	 * tracking); `--cap`: its cap height. `--moon-at`: the moon's centre on the word, in em from its left edge.
+	 */
 	.hero {
 		position: relative;
 		height: 100svh;
-		min-height: 34rem;
+		min-height: 38rem;
+		max-height: 80rem;
 		container-type: size;
 		overflow: clip;
-		color: var(--color-cream);
-		background: var(--color-ink);
-		--diameter: min(39cqw, 62cqh);
-		--moon-x: min(73%, 50% + 40cqh);
-		--moon-y: 48%;
-		--type-size: min(12.15cqw, 20.5cqh);
+		--word-w: 5.954;
+		--cap: 0.71em;
+		--type: min((100cqw - 2 * var(--page-gutter)) / var(--word-w), 32cqh);
+		--word-x: calc(50cqw - var(--type) * var(--word-w) / 2);
+		--word-y: 50cqh;
+		--d: min(52cqw, 76cqh);
+		--moon-at: 4.32;
+		--moon-x: calc(var(--word-x) + var(--type) * var(--moon-at));
+		--moon-y: 47cqh;
+		/* how far below its place the moon starts */
+		--rise: 46cqh;
+		--ink: #121314;
 	}
 
-	/* A single painted backdrop. Leave the low lights in the valley visible below the cloud bank. */
-	.painting,
-	.painting::after,
-	.sky {
+	/* Moon ----------------------------------------------------------------------------------------------------- */
+
+	.moon-box {
 		position: absolute;
-		inset: 0;
+		left: calc(var(--moon-x) - var(--d) / 2);
+		top: calc(var(--moon-y) - var(--d) / 2);
+		width: var(--d);
+		height: var(--d);
+		translate: calc(var(--px, 0) * 12px) calc(var(--py, 0) * 9px);
 		pointer-events: none;
 	}
 
-	.painting {
-		isolation: isolate;
-	}
-
-	.valley {
-		position: absolute;
-		bottom: 0;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 60% 72%;
-	}
-
-	.painting::before {
-		content: '';
-		position: absolute;
-		z-index: 1;
-		inset: 0;
-		background:
-			radial-gradient(ellipse 43% 55% at 22% 60%, color-mix(in oklab, var(--color-ink) 85%, transparent) 16%, transparent),
-			linear-gradient(to right, color-mix(in oklab, var(--color-ink) 46%, transparent), transparent 62%);
-	}
-
-	.painting::after {
-		content: '';
-		z-index: 3;
-		top: 78%;
-		background: linear-gradient(transparent, var(--color-ink));
-	}
-
-	.sky {
-		z-index: 1;
-		bottom: 23%;
-		translate: calc(var(--px, 0) * -5px) calc(var(--py, 0) * -3px);
-	}
-
-	.moon-rig {
-		position: absolute;
-		z-index: 2;
-		left: var(--moon-x);
-		top: var(--moon-y);
-		width: var(--diameter);
-		aspect-ratio: 1;
-		translate: calc(-50% + var(--px, 0) * 9px) calc(-50% + var(--py, 0) * 6px);
-	}
-
-	.orbit {
+	.rising {
 		position: absolute;
 		inset: 0;
-		width: 100%;
-		overflow: visible;
-		color: var(--color-butter);
 	}
 
-	/* Keep the halo outside the moon's mask so the light extends past the disc on every side. */
-	.moon-rig::before {
+	/* The light around the moon, wide and soft on the ink paper */
+	.moon::before {
 		content: '';
 		position: absolute;
-		inset: -40%;
+		inset: -46%;
 		background: radial-gradient(
 			closest-side,
-			color-mix(in oklab, var(--color-butter) 54%, transparent) 55%,
-			color-mix(in oklab, var(--color-ochre) 24%, transparent) 61%,
-			transparent 93%
+			color-mix(in oklab, var(--color-butter) 48%, transparent) 48%,
+			color-mix(in oklab, var(--color-ochre) 24%, transparent) 57%,
+			color-mix(in oklab, var(--color-ochre) 7%, transparent) 77%,
+			transparent
 		);
-		mask-image: linear-gradient(black 58%, transparent 72%);
+	}
+
+	/* Flat butter disc until the painted image has loaded */
+	.moon::after {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		border-radius: 50%;
+		background: radial-gradient(closest-side, var(--color-butter) 85%, var(--color-ochre));
 	}
 
 	.moon {
 		position: absolute;
 		inset: 0;
-		/* The valley's lit ridges show through at the bottom, behind the painted clouds. */
-		mask:
-			linear-gradient(black 0 0) top / 100% 70% no-repeat,
-			var(--feather-down) bottom / 100% 30.25% no-repeat;
-	}
-
-	.moon :global(.moon-3d) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-	}
-
-	/* Flat butter disc until the painted image has loaded */
-	.moon::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: 50%;
-		background: radial-gradient(closest-side, var(--color-butter) 85%, var(--color-ochre));
+		isolation: isolate;
 	}
 
 	/* The painted disc includes its halo: the image box is larger than the moon circle (geometry from art.ts) */
@@ -423,228 +299,173 @@
 		transition: opacity var(--dur-reveal) ease;
 	}
 
-	/* The painted image stays in the DOM (LCP element, instant fallback); it only fades out under the 3D moon */
-	.is-3d :global(.moon-img),
-	.is-3d .moon::before {
-		opacity: 0;
-	}
-
-	/* Clouds move only a little so the brightest edges always catch the moonlight. */
-	.clouds {
-		position: absolute;
-		inset: 0;
-		translate: calc(var(--px, 0) * -17px) calc(var(--py, 0) * -10px);
-	}
-
-	.clouds :global(.cloud) {
-		position: absolute;
-		max-width: none;
-		height: auto;
-	}
-
-	.clouds :global(.wisps) {
-		width: 82%;
-		left: 70%;
-		top: 24%;
-		opacity: 0.83;
-	}
-
-	.clouds :global(.bank) {
-		width: 165%;
-		left: -25%;
-		top: 55%;
-	}
-
-	.clouds :global(.front-bank) {
-		width: 98%;
-		left: 32%;
-		top: 60%;
-	}
-
-	/* The cloud and figure stay registered on the measured seat contact point. */
-	.mascot {
-		/* laptop light, fractions of the cropped image (between the lid, the hands and the face) */
-		--glow-x: 40%;
-		--glow-y: 45%;
-
-		position: absolute;
-		left: 63%;
-		top: 63%;
-		width: var(--mascot-width);
-		aspect-ratio: var(--mascot-aspect);
-		translate: calc(var(--sit-x) * -1) calc(var(--sit-y) * -1);
-		rotate: 3deg;
-		transform-origin: var(--sit-x) var(--sit-y);
-		pointer-events: none;
-	}
-
-	.mascot-bob {
-		position: absolute;
-		inset: 0;
-	}
-
-	/* Behind the figure (legs dangle in front), above the moon; dent on the seat point */
-	.mascot :global(.cloud-seat) {
-		position: absolute;
-		left: var(--sit-x);
-		top: var(--sit-y);
-		width: var(--cloud-w);
-		height: auto;
-		max-width: none;
-		translate: calc(var(--dent-x) * -1) calc(var(--dent-y) * -1);
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.mascot-bob {
-			animation: bob 5.2s ease-in-out infinite alternate;
-		}
-	}
-
-	.mascot-figure {
-		position: absolute;
-		inset: 0;
-		transform-origin: var(--sit-x) var(--sit-y);
-		transition: rotate 900ms cubic-bezier(0.3, 0.7, 0.3, 1);
-	}
-
-	.looking .mascot-figure {
-		rotate: 5deg;
-	}
-
-	.mascot :global(.mascot-art) {
+	.moon :global(.moon-3d) {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
-		filter: drop-shadow(0 0 0.35rem color-mix(in oklab, var(--color-butter) 22%, transparent));
 	}
 
-	.mascot :global(.mascot-golden) {
-		display: none;
+	/* The painted image stays in the DOM (LCP element, instant fallback); it only fades out under the 3D moon */
+	.is-3d :global(.moon-img) {
+		opacity: 0;
 	}
 
-	:global([data-shiny]) .mascot :global(.mascot-golden) {
+	/* Word ----------------------------------------------------------------------------------------------------- */
+
+	.word {
+		position: absolute;
+		left: var(--word-x);
+		top: var(--word-y);
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--type);
+		font-weight: 900;
+		line-height: 0.71;
+		letter-spacing: var(--tracking-wordmark);
+		white-space: nowrap;
+		text-box: trim-both cap alphabetic;
+		/* trims the S's side bearing: the letter starts on the line of the copy below */
+		text-indent: -0.045em;
+		color: var(--color-cream);
+	}
+
+	.window {
+		border-radius: 50%;
+		overflow: clip;
+	}
+
+	/* Undoes the window's movement, so the ink copy stands exactly on the cream one */
+	.still {
+		position: absolute;
+		inset: 0;
+		translate: calc(var(--px, 0) * -12px) calc(var(--py, 0) * -9px);
+	}
+
+	.word.is-ink {
+		left: calc(var(--word-x) - var(--moon-x) + var(--d) / 2);
+		top: calc(var(--word-y) - var(--moon-y) + var(--d) / 2);
+		color: var(--ink);
+	}
+
+	/* Mascot --------------------------------------------------------------------------------------------------- */
+
+	/* Sits on the letters: the bottom of the art is its seat */
+	.mascot {
+		position: absolute;
+		left: calc(var(--word-x) + var(--type) * 4.3);
+		top: calc(var(--word-y) + var(--type) * 0.008);
+		width: calc(var(--type) * 1.2);
+		/* seat at 58.3 % of the art's width */
+		translate: -58.3% -100%;
+		transform-origin: 58.3% 100%;
+		transition: rotate 900ms cubic-bezier(0.3, 0.7, 0.3, 1);
+		pointer-events: none;
+	}
+
+	.looking {
+		rotate: 3deg;
+	}
+
+	.mascot :global(img) {
+		position: relative;
 		display: block;
-	}
-
-	:global([data-shiny]) .mascot :global(.mascot-normal) {
-		display: none;
+		width: 100%;
+		height: auto;
 	}
 
 	.laptop-glow {
 		position: absolute;
-		left: var(--glow-x);
-		top: var(--glow-y);
-		width: 62%;
+		left: 38%;
+		top: 57%;
+		width: 58%;
 		aspect-ratio: 1;
 		translate: -50% -50%;
-		border-radius: 50%;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in oklab, var(--color-butter) 42%, transparent),
-			color-mix(in oklab, var(--color-butter) 12%, transparent) 55%,
-			transparent
-		);
-		mix-blend-mode: screen;
-		opacity: 0.75;
+		background: radial-gradient(closest-side, var(--color-moonlight), color-mix(in oklab, var(--color-moonlight) 40%, transparent) 45%, transparent);
+		opacity: 0.8;
 	}
 
-	@media (prefers-reduced-motion: no-preference) {
-		.laptop-glow {
-			animation: flicker 4.1s infinite;
-		}
+	/* Land ----------------------------------------------------------------------------------------------------- */
+
+	.far,
+	.near {
+		position: absolute;
+		left: 50%;
+		bottom: 0;
+		width: max(100cqw + 4rem, 150cqh);
+		aspect-ratio: 3;
+		pointer-events: none;
 	}
 
-	/* Title and channel links ---------------------------------------------------------------------------- */
+	/* Far hills: the same ink, thinned by the air between */
+	.far {
+		bottom: 1.5cqh;
+		translate: calc(-50% + var(--px, 0) * 5px) 0;
+		mask: linear-gradient(#000 78%, transparent);
+	}
+
+	/* The near ridge carries the copy; its ink dissolves into the paper, so the hero has no bottom edge */
+	.near {
+		translate: calc(-50% + var(--px, 0) * -8px) 0;
+		mask: linear-gradient(#000 72%, transparent 99%);
+	}
+
+	.far :global(img),
+	.near :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	/* Copy ----------------------------------------------------------------------------------------------------- */
 
 	.intro {
 		position: absolute;
-		z-index: 2;
-		left: clamp(8%, 50% - 72cqh, 15%);
-		top: 48%;
-		translate: 0 -50%;
+		left: var(--word-x);
+		top: calc(var(--word-y) + var(--type) * 0.71 + clamp(1.5rem, 4.6cqh, 3.5rem));
+		width: min(32rem, 44cqw);
 	}
 
-	h1 {
-		font-family: var(--font-display);
-		font-size: var(--type-size);
-		font-weight: 900;
-		line-height: 0.84;
-		letter-spacing: -0.034em;
-		margin-left: -0.043em;
-	}
-
-	h1 span {
-		display: block;
-		width: fit-content;
-	}
-
-	.solo {
-		position: relative;
-	}
-
-	.sparks {
-		position: absolute;
-		width: 0.47em;
-		top: 0.02em;
-		left: calc(100% + 0.085em);
-		color: var(--color-butter);
-	}
-
-	.stack {
-		color: var(--color-butter);
-	}
-
-	.stack::first-letter {
-		letter-spacing: -0.008em;
-	}
-
-	.tagline {
-		margin-top: clamp(1.25rem, 3cqh, 2.25rem);
-		font-size: clamp(0.75rem, 1.12cqw, 1.2rem);
-		letter-spacing: 0.13em;
-		word-spacing: 0.09em;
-		text-shadow: var(--halo-ink);
+	.lead {
+		font-size: clamp(1.0625rem, min(1.5cqw, 2.5cqh), 1.4375rem);
+		font-weight: 450;
+		line-height: 1.42;
+		text-wrap: pretty;
 	}
 
 	.actions,
 	.profiles,
 	.channel,
-	.scenes ul,
-	.scenes a {
+	.scenes ul {
 		display: flex;
 		align-items: center;
 	}
 
 	.actions {
-		margin-top: clamp(1.5rem, 4.5cqh, 3rem);
-		gap: clamp(1rem, 2vw, 2rem);
+		margin-top: clamp(1.1rem, 3cqh, 2rem);
+		gap: clamp(0.75rem, 1.6cqw, 1.75rem);
 	}
 
 	.channel {
 		gap: 0.7rem;
+		min-height: 3.25rem;
+		padding-inline: 1.3rem;
+		border-radius: 999px;
 		background: var(--color-butter);
 		color: var(--color-ink);
-		padding: 0 1.35rem;
-		border-radius: 0.65rem;
-		min-height: 3.5rem;
-		font-weight: 750;
-		letter-spacing: -0.02em;
+		font-weight: 700;
+		letter-spacing: -0.015em;
 		white-space: nowrap;
-		box-shadow: 0 0.6rem 2rem -1rem color-mix(in oklab, var(--color-ochre) 70%, transparent);
-		transition:
-			background-color var(--dur-hover),
-			translate var(--dur-hover);
+		transition: background-color var(--dur-hover);
 	}
 
 	.channel :global(svg:first-child) {
-		width: 1.55rem;
-		height: 1.55rem;
+		width: 1.45rem;
+		height: 1.45rem;
 	}
 
 	.channel:hover {
 		background: var(--color-cream);
-		translate: 0 -2px;
 	}
 
 	.profiles a {
@@ -652,51 +473,39 @@
 		width: 2.75rem;
 		height: 2.75rem;
 		place-items: center;
-		color: var(--color-cream);
-		transition:
-			color var(--dur-hover),
-			translate var(--dur-hover);
+		transition: color var(--dur-hover);
 	}
 
 	.profiles :global(svg) {
-		width: 1.25rem;
-		height: 1.25rem;
-		filter: drop-shadow(0 1px 3px var(--color-ink));
+		width: 1.2rem;
+		height: 1.2rem;
 	}
 
 	.profiles a:hover {
 		color: var(--color-butter);
-		translate: 0 -2px;
 	}
 
-	/* One index for the scenes. Above the painted wash at the start of Making. */
+	/* The night's programme, in plain words */
 	.scenes {
 		position: absolute;
-		z-index: 3;
-		inset: auto var(--page-gutter) clamp(1.1rem, 3.75cqh, 3rem);
+		right: calc(var(--word-x) - 0.6rem);
+		bottom: clamp(1rem, 4cqh, 2.5rem);
 	}
 
 	.scenes ul {
-		justify-content: space-between;
-		max-width: 77rem;
-		margin-inline: auto;
+		gap: clamp(0.1rem, 0.7cqw, 0.75rem);
 	}
 
 	.scenes a {
 		position: relative;
-		justify-content: center;
-		gap: clamp(0.5rem, 0.8cqw, 0.875rem);
+		display: grid;
+		place-items: center;
 		min-height: 2.75rem;
-		padding-inline: 0.5rem;
-		font-size: clamp(0.8125rem, 1.05cqw, 1rem);
+		padding-inline: 0.6rem;
+		font-size: 0.9375rem;
 		font-weight: 550;
-		letter-spacing: 0.005em;
+		color: color-mix(in oklab, var(--color-cream) 80%, transparent);
 		transition: color var(--dur-hover);
-	}
-
-	.scenes :global(svg) {
-		color: var(--color-butter);
-		transition: translate var(--dur-hover);
 	}
 
 	.scenes a:hover,
@@ -704,272 +513,160 @@
 		color: var(--color-butter);
 	}
 
-	.scenes a:hover :global(svg) {
-		translate: 0 -2px;
-	}
-
 	.hero a:focus-visible {
 		outline: 2px solid var(--color-cream);
 		outline-offset: 4px;
 	}
 
-	@media (max-width: 66rem) {
-		.intro {
-			left: 6%;
-		}
-
-		.actions {
-			gap: 0.6rem;
-		}
-
-		.channel {
-			min-height: 3rem;
-			padding-inline: 1rem;
-			font-size: 0.9rem;
-		}
-
-		.profiles a {
-			width: 2.25rem;
-		}
-	}
-
-	.short {
-		display: none;
-	}
-
-	@media (max-width: 59rem) {
-		.full {
+	/* Tablets in landscape and small windows: the index moves under nothing, the copy keeps its column */
+	@media (max-width: 60rem) and (min-aspect-ratio: 1/1) {
+		.profiles li:nth-child(n + 3) {
 			display: none;
 		}
-
-		.short {
-			display: inline;
-		}
-
-		.scenes a {
-			flex-direction: column;
-			font-size: 0.75rem;
-			gap: 0.35rem;
-		}
 	}
 
-	/* Portrait stacks the type and illustration. The landscape is anchored on the lights across the lake. */
+	/* Portrait: the word stacks (SOLO on STACK), the mascot sits on SOLO, the moon stands behind both */
 	@media (max-aspect-ratio: 1/1), (max-width: 35rem) {
 		.hero {
 			min-height: 41rem;
-			--diameter: min(78cqw, 40cqh);
-			--moon-x: 50%;
-			--moon-y: 68.5%;
-			--type-size: min(24cqw, 11.45cqh);
+			--word-w: 3.02;
+			--type: min((100cqw - 2 * var(--page-gutter)) / var(--word-w), 17cqh);
+			--word-y: 28cqh;
+			--d: min(112cqw, 50cqh);
+			--moon-at: 1.9;
+			--moon-y: 33cqh;
+			--rise: 34cqh;
+			--land: max(200cqw, 100cqh);
+			/* where the ground starts: just under STACK, so the letters keep the moon behind them */
+			--horizon: calc(var(--word-y) + var(--type) * 1.76);
+		}
+
+		.word {
+			line-height: 0.82;
+			text-box: normal;
+			margin-top: -0.055em;
+		}
+
+		.word > span {
+			display: block;
+		}
+
+		.mascot {
+			left: calc(var(--word-x) + var(--type) * 1.75);
+			width: calc(var(--type) * 1.1);
+		}
+
+		/* The moon fills the width: no room for far hills */
+		.far {
+			display: none;
+		}
+
+		.near {
+			left: 28%;
+			top: calc(var(--horizon) - var(--land) * 0.183);
+			bottom: auto;
+			width: var(--land);
+			mask: none;
+		}
+
+		/* The ground goes on under the copy and hides the moon's glow */
+		.near::after {
+			content: '';
+			position: absolute;
+			inset: 99% 0 auto;
+			height: 34cqh;
+			background: linear-gradient(#0d0d0d 20%, transparent);
 		}
 
 		.intro {
-			top: max(28%, 4.875rem + 17cqh);
-			left: 50%;
-			translate: -50% -50%;
-			text-align: center;
-		}
-
-		h1 {
-			margin: 0;
-			padding-right: 0.055em;
-		}
-
-		h1 span {
-			margin-inline: auto;
-		}
-
-		.tagline {
-			margin-top: 1.8cqh;
-			font-size: min(2.87cqw, 0.875rem);
-			letter-spacing: 0.095em;
-			white-space: nowrap;
+			top: calc(var(--horizon) + clamp(1.5rem, 4cqh, 3rem));
+			width: calc(100cqw - 2 * var(--word-x));
+			max-width: 34rem;
 		}
 
 		.actions {
-			margin-top: 2.4cqh;
-			justify-content: center;
-			gap: 0.75rem;
+			flex-wrap: wrap;
+			gap: 0.5rem 0.75rem;
 		}
 
-		.channel {
-			min-height: 2.75rem;
-			padding-inline: 0.875rem;
-			font-size: clamp(0.8125rem, 3.55cqw, 0.9375rem);
-			gap: 0.5rem;
-		}
-
-		.channel :global(svg:first-child) {
-			width: 1.25rem;
-		}
-
-		.profiles a {
-			width: 2.15rem;
-		}
-
-		.profiles :global(svg) {
-			width: 1.1rem;
-			height: 1.1rem;
-		}
-	}
-
-	/* Short landscape phones keep both the mascot and the channel link above the scene index. */
-	@media (min-width: 35.01rem) and (max-height: 34rem) {
-		.hero {
-			min-height: 23rem;
-			--type-size: min(12cqw, 18cqh);
-			--diameter: min(39cqw, 55cqh);
-			--moon-y: 51%;
-		}
-
-		.intro {
-			top: 50%;
-		}
-
-		.tagline {
-			font-size: min(1.48cqw, 0.75rem);
-			margin-top: 0.75rem;
-		}
-
-		.actions {
-			margin-top: 1rem;
+		/* the glyphs, not their hit areas, start on the column */
+		.profiles {
+			margin-left: -0.75rem;
 		}
 
 		.scenes {
-			bottom: 0.75rem;
-		}
-	}
-
-	@media (min-aspect-ratio: 1/1) and (min-width: 35.01rem) and (max-width: 55rem) {
-		.tagline {
-			font-size: min(1.48cqw, 0.75rem);
+			left: calc(var(--word-x) - 0.6rem);
+			bottom: 0.6rem;
 		}
 
-		.profiles li:nth-child(n + 3),
-		.channel :global(svg:last-of-type) {
-			display: none;
-		}
-	}
-
-	@media (min-aspect-ratio: 1/1) and (min-width: 35.01rem) and (max-width: 40rem) {
-		.profiles {
-			display: none;
-		}
-	}
-
-	@media (max-width: 47.99rem) {
 		.scenes ul {
-			max-width: 27rem;
-		}
-
-		.scenes a {
-			width: 2.75rem;
-		}
-
-		.scenes :global(svg) {
-			width: 1.5rem;
-			height: 1.5rem;
+			justify-content: space-between;
 		}
 	}
 
-	@media (max-width: 28rem) {
-		.channel :global(svg:last-of-type) {
-			display: none;
+	/* Short landscape phones */
+	@media (min-width: 35.01rem) and (max-height: 34rem) {
+		.hero {
+			min-height: 24rem;
+			--word-y: 34cqh;
 		}
 
-		.profiles li:last-child {
+		.scenes {
 			display: none;
 		}
 	}
 
-	@media (max-width: 23rem) {
-		.profiles li:nth-child(3) {
-			display: none;
-		}
-	}
-
-	@media (max-width: 20.5rem) {
-		.profiles {
-			display: none;
-		}
-	}
+	/* Motion --------------------------------------------------------------------------------------------------- */
 
 	@media (prefers-reduced-motion: no-preference) {
-		.moon-rig {
-			animation: moonrise var(--dur-entrance) var(--ease-settle) backwards;
+		.rising {
+			animation: rise 2.4s cubic-bezier(0.16, 0.72, 0.18, 1) backwards;
 		}
 
-		.clouds :global(.cloud) {
-			animation: drift 25s ease-in-out infinite alternate;
+		.still {
+			animation: hold 2.4s cubic-bezier(0.16, 0.72, 0.18, 1) backwards;
 		}
 
-		.clouds :global(.wisps) {
-			animation-direction: alternate-reverse;
+		.laptop-glow {
+			animation: flicker 4.1s infinite;
 		}
 
-		.intro {
-			animation: settle var(--dur-reveal) var(--ease-settle) backwards;
-		}
-
-		.hero:not([data-live]) .clouds :global(.cloud),
-		.hero:not([data-live]) .mascot-bob,
 		.hero:not([data-live]) .laptop-glow {
 			animation-play-state: paused;
 		}
 	}
 
-	@keyframes moonrise {
+	@keyframes rise {
 		from {
-			transform: translateY(9%);
+			transform: translateY(var(--rise));
 		}
 	}
 
-	@keyframes drift {
+	@keyframes hold {
 		from {
-			transform: translateX(-3%);
-		}
-		to {
-			transform: translateX(3%);
-		}
-	}
-
-	/* Never from 0: the wordmark is an LCP candidate and must paint in the first frame */
-	@keyframes settle {
-		from {
-			opacity: 0.3;
-			transform: translateY(0.08em);
+			transform: translateY(calc(var(--rise) * -1));
 		}
 	}
 
 	@keyframes flicker {
 		0%,
 		100% {
-			opacity: 0.75;
+			opacity: 0.8;
 		}
 		12% {
-			opacity: 0.6;
+			opacity: 0.66;
 		}
 		14% {
-			opacity: 0.85;
+			opacity: 0.88;
 		}
 		47% {
-			opacity: 0.7;
+			opacity: 0.74;
 		}
 		52% {
-			opacity: 0.9;
+			opacity: 0.92;
 		}
 		80% {
-			opacity: 0.65;
-		}
-	}
-
-	/* ~3–4 px (1.2 % of the figure's height) up and back, compositor only */
-	@keyframes bob {
-		from {
-			transform: translateY(0.3%);
-		}
-		to {
-			transform: translateY(-0.9%);
+			opacity: 0.7;
 		}
 	}
 </style>

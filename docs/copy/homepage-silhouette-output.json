@@ -1,0 +1,32 @@
+{
+	"de": {
+		"home_hero_intro": "Ich bin Entwickler, baue eigene Apps mit AI und zeige auf YouTube, wie es läuft und was schiefgeht.",
+		"home_cinema_intro": "Hier läuft mein neuestes Video. Den Artikel dazu findest du direkt darunter.",
+		"home_cinema_article_link": "Zum Artikel",
+		"home_cinema_more_title": "Frühere Videos",
+		"home_cinema_all_link": "Alle Artikel",
+		"home_making_ai_text": "Ich arbeite mit AI Agenten und teste neue Modelle an echten Aufgaben.",
+		"home_making_code_text": "Ich verstehe den Code und entscheide selbst, was reinkommt.",
+		"home_making_projects_text": "Aus meinen Ideen werden Apps, die du selbst nutzen kannst.",
+		"home_making_business_text": "Ich zeige, wie daraus ein kleines Softwaregeschäft wächst und wo ich Rückschläge erlebe.",
+		"home_nightshift_intro": "Der Bildschirm zeigt meine neuesten Git Commits. Die Dinge auf dem Tisch kannst du antippen.",
+		"home_nightshift_scene_alt": "Silhouette mit Kopfhörern von hinten an einem Schreibtisch vor einem leuchtenden Bildschirm. Auf dem Tisch stehen eine Tasse, eine Handheldkonsole, ein Bonsai, Manga und eine Hantel.",
+		"home_radio_intro": "Jede Taste führt zu einem meiner Profile. Jeder Sender spielt seinen eigenen Song.",
+		"home_game_intro": "Drei kleine Spiele für deine Pause, direkt im Browser."
+	},
+	"en": {
+		"home_hero_intro": "I'm a developer building my own apps with AI. On YouTube I share the process, including what goes wrong.",
+		"home_cinema_intro": "Here is my latest video. You'll find the article directly below it.",
+		"home_cinema_article_link": "Read the article",
+		"home_cinema_more_title": "Earlier videos",
+		"home_cinema_all_link": "All articles",
+		"home_making_ai_text": "I work with AI agents and test new models on real tasks.",
+		"home_making_code_text": "I understand the code and decide what goes into it.",
+		"home_making_projects_text": "I turn my own ideas into apps you can use.",
+		"home_making_business_text": "I share how a small software business grows from this work, including the setbacks.",
+		"home_nightshift_intro": "The screen shows my latest real Git commits. Tap the things on the desk.",
+		"home_nightshift_scene_alt": "A silhouette wearing headphones, seen from behind at a desk facing a glowing screen. A mug, handheld console, bonsai, manga and a dumbbell sit on the desk.",
+		"home_radio_intro": "Each key takes you to one of my profiles. Each station plays its own song.",
+		"home_game_intro": "Three little games for your break, right in your browser."
+	}
+}

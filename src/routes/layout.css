@@ -219,29 +219,15 @@
 }
 
 /*
- * Night contract (docs/HOMEPAGE-DEV.md): `--night` = scroll progress, 0 at the hero (20:00), 1 at the sunrise (06:00).
- * Registered so a scroll-driven animation can animate it and calc() can use it. Set on the NightPage wrapper.
- */
-@property --night {
-	syntax: '<number>';
-	inherits: true;
-	initial-value: 0;
-}
-
-/*
  * Homepage layout lines (docs/HOMEPAGE-DEV.md §3b), read by every section and the nav so all edges align:
  *   --page-gutter    left/right edge of all chrome and copy
- *   --bottom-gutter  bottom edge of in-section controls
- *   --clock-top      the top band under the nav (the hero hangs its tagline from it)
- *   --heading-top    top of a section heading, on that band
- *   --section-air    plain sky between two sections (Mist `air`)
+ *   --home-max       widest content column of a scene (`home-frame`)
+ *   --scene-air      plain night above and below a scene's content
  */
 [data-night-page] {
 	--page-gutter: clamp(1.25rem, 4vw, 3.5rem);
-	--bottom-gutter: clamp(1.5rem, 5vh, 3.25rem);
-	--clock-top: clamp(5.5rem, 12vh, 8rem);
-	--heading-top: var(--clock-top);
-	--section-air: clamp(3rem, 10vh, 7rem);
+	--home-max: 84rem;
+	--scene-air: clamp(4rem, 9vw, 8.5rem);
 	/* Nav bar vertical padding: centers its row on the same top band on every page */
 	--nav-pad-y: clamp(1rem, 2.5vh, 1.75rem);
 }
@@ -341,18 +327,37 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* Homepage section heading: every visible h2, placed at --heading-top. One step under the display scale: the art leads. */
+/* Homepage scenes: the one content column, the one headline (cream that warms to butter, like the site pages) and the quiet line under it. */
+@utility home-frame {
+	width: 100%;
+	max-width: calc(var(--home-max) + 2 * var(--page-gutter));
+	margin-inline: auto;
+	padding-inline: var(--page-gutter);
+}
+
 @utility night-heading {
-	margin: 0;
+	width: fit-content;
+	/* room for descenders and the tight tracking, or `background-clip: text` cuts them off */
+	margin: 0 0 -0.16em;
+	padding: 0.04em 0.08em 0.16em 0;
 	font-family: var(--font-display);
-	font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+	font-size: clamp(2.5rem, 6.4vw, 5.75rem);
 	font-weight: 900;
-	line-height: 1;
+	line-height: 0.98;
 	letter-spacing: var(--tracking-wordmark);
-	text-transform: uppercase;
 	text-wrap: balance;
-	color: var(--color-cream);
-	text-shadow: var(--halo-ink);
+	color: transparent;
+	background: linear-gradient(180deg, var(--color-cream) 38%, var(--color-butter)) no-repeat;
+	background-clip: text;
+}
+
+@utility home-lead {
+	max-width: 34rem;
+	margin-top: clamp(1.1rem, 2vw, 1.6rem);
+	font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
+	line-height: 1.5;
+	text-wrap: pretty;
+	color: var(--muted-foreground);
 }
 
 @utility label {
@@ -373,11 +378,6 @@
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 		text-rendering: optimizeLegibility;
-	}
-
-	/* Overscroll shows the html background: butter below the sunrise (NightPage sets `data-night-end` while it is on screen). */
-	html[data-night-end] {
-		background-color: var(--color-butter);
 	}
 
 	/*
@@ -526,8 +526,7 @@ html[data-vt-dir='back']::view-transition-new(root) {
 }
 
 /*
- * Global reduced-motion guard for leftovers; components ship their own static state (§1.3). `--night` is unaffected:
- * under reduced motion NightPage drives it from a scroll listener instead of a scroll-driven animation.
+ * Global reduced-motion guard for leftovers; components ship their own static state (§1.3).
  */
 @media (prefers-reduced-motion: reduce) {
 	*,

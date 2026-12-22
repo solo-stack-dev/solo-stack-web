@@ -1,30 +1,27 @@
 <!--
 	@component
-	02:00 Night radio: painted radio with one preset key per platform (real logos), a
-	dial that snaps to stations, a display strip (tuned station's handle, follow disc), a song per station (`track/`),
-	and a visually hidden list of every link (StationList: accessible, no-JS fallback; no printed card).
+	The radio: every key is one of the owner's profiles, every station plays its own song. An ink radio on one ground line; the dial
+	glass is the light of the scene (RadioSet.svelte) and lights up the night behind it once a station is tuned. The horizon behind it is
+	the music: a waveform that is quiet until a song plays.
 
-	- Audio never autoplays. Tuning (key, dial release, keyboard step) is the gesture that calls `audio.unlock()` and
-	  starts the song. `sound.ts` is a lazy chunk, prefetched near the viewport. One `<audio preload="none">` plays the
-	  tuned station, so a song downloads only when tuned. Stations without a song are silent.
-	- Leaving the viewport pauses; it never resumes on return (that would be autoplay). Leaving or changing the
-	  station stops the song; the strip's play button pauses/resumes.
-	- `--radio-pulse` (0…1, smoothed RMS) on the root drives the local stars. Never written when idle, paused or
-	  under reduced motion.
+	- Audio never autoplays. Tuning (key, dial release, keyboard step) is the gesture that calls `audio.unlock()` and starts the song.
+	  `sound.ts` is a lazy chunk, prefetched near the viewport. One `<audio preload="none">` plays the tuned station, so a song downloads
+	  only when tuned. Stations without a song are silent.
+	- Leaving the viewport pauses; it never resumes on return (that would be autoplay).
+	- `--radio-pulse` (0…1): loudness, written by the waveform; the light follows it. Never written when idle or under reduced motion.
 	- Reduced motion: needle and knob jump, no pulse, static waveform frame.
-	- Waveform RafLoop and local StarField run only while on screen and the tab is visible.
+	- Every station is also a plain link (StationList.svelte), the accessible and no-JS fallback.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import SceneLabel from '#lib/home/shared/SceneLabel.svelte';
 	import { audio } from '#lib/home/shared/audio.svelte.ts';
 	import { inView, reducedMotion } from '#lib/home/shared/motion.svelte.ts';
-	import StarField from '#lib/home/shared/StarField.svelte';
+	import groundLine from '#lib/blog/assets/ink-ground.svg?url';
 	import BrandIconSprite from './BrandIconSprite.svelte';
 	import StationList from './StationList.svelte';
 	import RadioSet from './RadioSet.svelte';
 	import Waveform from './Waveform.svelte';
-	import { LANDSCAPE, RADIO_LAYOUT, WAVEFORM_BAND } from './layout.ts';
+	import { RADIO_LAYOUT } from './layout.ts';
 	import { DIAL_IDLE, STATIONS, dialValue, nearestStation, stationAt, type Station } from './stations.ts';
 	import type { PlayerGraph } from './sound.ts';
 
@@ -145,19 +142,11 @@
 	bind:this={section}
 	id="radio"
 	data-night-hour
-	data-feather
-	class="radio"
+	class={['radio', tuned && 'is-lit']}
 	aria-labelledby="home-radio-title"
-	style:--horizon-wide={LANDSCAPE.wide.horizonY}
-	style:--horizon-tall={LANDSCAPE.tall.horizonY}
-	style:--crop-wide={LANDSCAPE.wide.cropTop}
-	style:--crop-tall={LANDSCAPE.tall.cropTop}
-	style:--horizon-at-wide={wide.horizonAt}
-	style:--horizon-at-tall={tall.horizonAt}
+	style:--ground-line={`url("${groundLine}")`}
 	style:--aspect-wide={wide.size.h / wide.size.w}
 	style:--aspect-tall={tall.size.h / tall.size.w}
-	style:--band-wide={WAVEFORM_BAND.wide}
-	style:--band-tall={WAVEFORM_BAND.tall}
 	{@attach inView((visible) => {
 		if (visible) return;
 		if (playing) player?.pause();
@@ -168,34 +157,16 @@
 >
 	<BrandIconSprite stations={STATIONS} />
 
-	<div class="head">
-		<h2 id="home-radio-title" class="night-heading"><SceneLabel id="radio" />{m.home_radio_title()}</h2>
-	</div>
+	<header class="home-frame">
+		<h2 id="home-radio-title" class="night-heading">{m.home_radio_title()}</h2>
+		<p class="home-lead">{m.home_radio_intro()}</p>
+	</header>
 
 	<div class="scene">
-		<!-- Plate horizon crosses the radio at layout.horizonAt -->
-		<div class="stage" aria-hidden="true">
-			<enhanced:img
-				src="./assets/radio-landscape.webp?w=1920;1440;960"
-				alt=""
-				class="plate plate-wide"
-				sizes="(min-width: 40rem) max(110vw, calc((100vh + 4rem) * 1.78)), 1px"
-				loading="lazy"
-			/>
-			<enhanced:img
-				src="./assets/radio-landscape-mobile.webp?w=1080;720"
-				alt=""
-				class="plate plate-tall"
-				sizes="(min-width: 40rem) 1px, max(118vw, calc(100vh / 2.17))"
-				loading="lazy"
-			/>
-			<div class="sky-stars">
-				<StarField density={0.8} brightness={0.9} seed={202} />
-			</div>
-			<div class="horizon">
-				<Waveform analyser={graph?.analyser ?? null} {playing} {reduced} onlevel={setPulse} />
-			</div>
+		<div class="horizon" aria-hidden="true">
+			<Waveform analyser={graph?.analyser ?? null} {playing} {reduced} onlevel={setPulse} />
 		</div>
+		<div class="ground" aria-hidden="true"></div>
 
 		<div class="radio-wrap">
 			<div class="variant variant-wide">
@@ -302,57 +273,20 @@
 {/snippet}
 
 <style>
-	/*
-	 * The stage is placed relative to the scene's first row (the radio), so the painted horizon crosses the radio at
-	 * `horizonAt` (layout.ts) on any viewport. The section clips the overflow.
-	 *   --stage-w     landscape width (covers the section with slack); height = --stage-w × plate aspect
-	 *   --crop        top fraction of the master cut from the plate files (moon sky); the stage keeps the master's box,
-	 *                 the plate fills it from there down and fades in at its top
-	 *   --radio-pulse 0…1, written by Waveform via setPulse
-	 */
 	.radio {
 		--radio-pulse: 0;
-		--plate-aspect: calc(1440 / 2560);
-		--horizon: var(--horizon-wide);
-		--crop: var(--crop-wide);
-		--horizon-at: var(--horizon-at-wide);
 		--radio-aspect: var(--aspect-wide);
-		--band: var(--band-wide);
-		--radio-w: min(56rem, 60cqw, calc((100svh - 22rem) / var(--aspect-wide)));
-		--stage-w: max(110cqw, calc((100svh + 4rem) / var(--plate-aspect)));
-		/* foreground rock left under the radio's feet (its dry edge included) */
-		--ground: clamp(4.5rem, 8vw, 8.5rem);
+		--radio-w: min(66rem, 100cqw - 2 * var(--page-gutter), (100svh - 7rem) / var(--radio-aspect));
 		position: relative;
-		isolation: isolate;
 		container-type: inline-size;
-		overflow: clip;
-		/* The section ends just under the rock's edge on every width (no printed card below any more, so no forced full screen of
-		   dark night before the cinema); its own feather is short, so it never touches the radio. */
-		padding: var(--heading-top) var(--page-gutter) calc(var(--ground) + 0.5rem);
-		/* soft painted section edges so the clipped plate never ends in a straight line (NightPage [data-feather]) */
-		--feather-top: clamp(1.5rem, 3vw, 3rem);
-		--feather-bottom: calc(var(--ground) * 0.5);
-		/* only the scene (radio, station list) takes pointer events */
-		pointer-events: none;
-	}
-
-	.scene {
-		pointer-events: auto;
-	}
-
-	.head {
-		position: relative;
-		z-index: 1;
-		max-width: 60rem;
+		padding-block: var(--scene-air);
 	}
 
 	.scene {
 		position: relative;
 		display: grid;
 		justify-items: center;
-		align-items: start;
-		gap: 2.5rem;
-		margin-top: clamp(1rem, 4vh, 2.5rem);
+		margin-top: clamp(2.5rem, 5vw, 4.5rem);
 	}
 
 	.radio-wrap {
@@ -360,84 +294,48 @@
 		width: var(--radio-w);
 	}
 
-	/* The foreground rock ends --ground below the radio's feet in a painted dry edge (not a long linear fade that turned it to mud).
-	   --stage-top: the stage's top relative to the scene; --cut: where the rock is gone, from the stage top (never past its bottom). */
-	.stage {
-		--stage-h: calc(var(--stage-w) * var(--plate-aspect));
-		--stage-top: calc(var(--horizon-at) * var(--radio-w) * var(--radio-aspect) - var(--horizon) * var(--stage-h));
-		--cut: min(var(--stage-h), calc(var(--radio-w) * var(--radio-aspect) + var(--ground) - var(--stage-top)));
-		--fade: calc(var(--ground) * 0.8);
+	/* The dial's light on the night behind the radio: an ember, then the full light once a station is tuned */
+	.radio-wrap::before {
+		content: '';
 		position: absolute;
 		z-index: -1;
-		left: 50%;
-		width: var(--stage-w);
-		height: var(--stage-h);
-		top: var(--stage-top);
-		translate: -50% 0;
-		pointer-events: none;
-		mask-image: var(--feather-up), linear-gradient(#000 0 0), var(--feather-down);
-		mask-repeat: no-repeat;
-		mask-size:
-			100% calc(var(--stage-h) * 0.16),
-			100% calc(var(--cut) - var(--fade) - var(--stage-h) * 0.16 + 2px),
-			100% var(--fade);
-		mask-position:
-			0 0,
-			0 calc(var(--stage-h) * 0.16 - 1px),
-			0 calc(var(--cut) - var(--fade));
-	}
-
-	.stage :global(.plate) {
-		position: absolute;
-		top: calc(var(--crop) * 100%);
-		left: 0;
-		width: 100%;
-		height: calc((1 - var(--crop)) * 100%);
-		object-fit: cover;
-		mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
-	}
-
-	.stage :global(.plate-tall) {
-		display: none;
-	}
-
-	/* Local stars over the painted sky; they pulse with the music */
-	.sky-stars {
-		position: absolute;
-		inset: 0 0 calc((1 - var(--horizon)) * 100% + 2%);
-		opacity: calc(0.45 + var(--radio-pulse) * 0.55);
-		filter: brightness(calc(1 + var(--radio-pulse) * 0.8));
-	}
-
-	/* The idle waveform crosses the plate almost flat and read as a ruled line through the mist: it is broken into uneven
-	   dry-brush segments and dimmed (−60 % on the wide plate) on every width; the music brings it back up. */
-	.horizon {
-		--horizon-dim: 0.4;
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: calc((var(--horizon) - var(--band) / 2) * 100%);
-		height: calc(var(--band) * 100%);
-		opacity: calc(var(--horizon-dim) + var(--radio-pulse) * (1 - var(--horizon-dim)));
-		mask-image: linear-gradient(
-			90deg,
-			transparent 3%,
-			#0007 9%,
-			#000c 15%,
-			#0003 21%,
-			#0009 27%,
-			#000 34%,
-			#0004 40%,
-			#000a 45%,
-			#0001 52%,
-			#0008 58%,
-			#000 64%,
-			#0005 70%,
-			#000b 76%,
-			#0002 83%,
-			#0008 89%,
-			transparent 96%
+		inset: -42% -34% -8%;
+		background: radial-gradient(
+			closest-side,
+			color-mix(in oklab, var(--color-butter) 34%, transparent) 30%,
+			color-mix(in oklab, var(--color-ochre) 16%, transparent) 60%,
+			transparent
 		);
+		opacity: 0.42;
+		transition: opacity 600ms ease;
+		pointer-events: none;
+	}
+
+	.is-lit .radio-wrap::before {
+		opacity: calc(0.78 + var(--radio-pulse) * 0.22);
+	}
+
+	/* The horizon of this scene is the music, from edge to edge behind the radio */
+	.horizon {
+		position: absolute;
+		inset-inline: 0;
+		top: calc(var(--radio-w) * var(--radio-aspect) * 0.2);
+		height: calc(var(--radio-w) * 0.26);
+		opacity: calc(0.6 + var(--radio-pulse) * 0.4);
+		mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+		pointer-events: none;
+	}
+
+	.ground {
+		position: absolute;
+		left: 50%;
+		bottom: -0.35rem;
+		width: min(100cqw - 2 * var(--page-gutter), var(--radio-w) * 1.22);
+		height: 0.8rem;
+		translate: -50% 0;
+		background: linear-gradient(90deg, transparent, var(--color-ochre) 30%, var(--color-ochre) 70%, transparent);
+		mask: var(--ground-line) center / 100% 100% no-repeat;
+		opacity: 0.75;
 	}
 
 	.variant-tall {
@@ -519,7 +417,6 @@
 		font-weight: 700;
 		font-size: 0.9rem;
 		color: var(--color-butter);
-		text-shadow: var(--glow-sm);
 	}
 
 	.strip-handle {
@@ -528,7 +425,6 @@
 		text-overflow: ellipsis;
 		font-size: 0.8rem;
 		color: var(--color-cream);
-		text-shadow: 0 0 0.6rem color-mix(in oklab, var(--color-butter) 35%, transparent);
 	}
 
 	/* the tall radio's short window: the handle takes the whole row up to the disc, at the 12px floor */
@@ -550,9 +446,6 @@
 		border-radius: 999px;
 		background: var(--color-butter);
 		color: var(--color-night);
-		box-shadow:
-			0 0 0 1.5px var(--color-ink),
-			var(--glow-sm);
 	}
 
 	.strip-follow:hover {
@@ -581,26 +474,27 @@
 		}
 	}
 
-	/* Song controls on the glass (snippet rendered by RadioSet) */
+	/* Song controls on the lit glass (snippet rendered by RadioSet): ink on butter */
 	.song-button {
 		display: inline-grid;
 		flex: none;
 		place-items: center;
-		width: 1.7em;
-		height: 1.7em;
-		padding: 0;
-		border: 0;
+		width: 2em;
+		height: 2em;
 		border-radius: 999px;
-		background: var(--color-butter);
-		color: var(--color-night);
-		box-shadow:
-			0 0 0 1.5px var(--color-ink),
-			var(--glow-sm);
+		background: var(--color-ink);
+		color: var(--color-butter);
 		cursor: pointer;
+		transition: color var(--dur-hover) ease;
 	}
 
 	.song-button:hover {
-		background: var(--color-cream);
+		color: var(--color-cream);
+	}
+
+	.song-button:focus-visible {
+		outline: 2px solid var(--color-ink);
+		outline-offset: 2px;
 	}
 
 	.song-button svg {
@@ -615,37 +509,17 @@
 
 	.song-volume input {
 		width: 5rem;
-		accent-color: var(--color-butter);
+		accent-color: var(--color-ink);
 	}
 
-	@media (min-width: 40rem) and (max-width: 79.99rem) {
-		.radio {
-			--radio-w: min(56rem, 88cqw, calc((100svh - 18rem) / var(--aspect-wide)));
-		}
-	}
-
-	/* Phones: tall radio, tall plate */
+	/* Phones: tall radio */
 	@media (max-width: 39.99rem) {
 		.radio {
-			--plate-aspect: calc(2340 / 1080);
-			--horizon: var(--horizon-tall);
-			--crop: var(--crop-tall);
-			--horizon-at: var(--horizon-at-tall);
 			--radio-aspect: var(--aspect-tall);
-			--band: var(--band-tall);
-			--radio-w: min(calc(100cqw - 0.5rem), 25rem);
-			--stage-w: max(118cqw, calc(100svh / var(--plate-aspect)));
+			--radio-w: min(100cqw - 1.5rem, 26rem);
 		}
 
-		.horizon {
-			--horizon-dim: 0.7;
-		}
-
-		.head {
-			min-height: 6rem;
-		}
-
-		/* shorter slider on the tall glass, so the song title keeps room to show or ellipsize inside the painted bezel */
+		/* shorter slider on the tall glass, so the song title keeps room to show or ellipsize */
 		.song-volume input {
 			width: 3.5rem;
 		}
@@ -655,14 +529,6 @@
 		}
 
 		.variant-tall {
-			display: block;
-		}
-
-		.stage :global(.plate-wide) {
-			display: none;
-		}
-
-		.stage :global(.plate-tall) {
 			display: block;
 		}
 	}

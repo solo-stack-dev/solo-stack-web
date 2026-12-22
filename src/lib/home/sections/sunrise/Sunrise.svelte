@@ -1,25 +1,22 @@
 <!--
 	@component
-	06:00 Sunrise footer. Under the dawn cloud bank (shared/DawnBank.svelte) the dawn sky opens on a
-	misty valley with the rising sun, and coffee next to a closed laptop on the cliff path; 06:00 stands beside the cup. The owner's
-	duotone print (ochre and anthracite inks multiplied into the paper), legal links, and socials sit on the paper.
+	The morning after, the hero's valley mirrored: the sky runs from the page's night down to butter, the sun stands behind the same
+	hills, the laptop is closed. Everything that was cream on ink is now ink on butter. The near ridge runs into the page's last ground
+	with the legal pages and all profiles.
 
-	The footer overlaps the cinema (shared/dawn.ts `overlap`) and its top feathers in with a painted edge inside the cloud bank's
-	opaque band, so the seam has no straight line and the far ridge is in view while the bank passes.
-
-	`--sunrise` (0 → 1): CSS `view()` timeline while the footer enters; without `animation-timeline` support ScrollProgress writes
-	it. Reduced motion: the registered initial value 1 (final state, static).
-	Rects: ./layout.ts. Assets: tools/build-assets.mjs.
+	The sky starts transparent, so the night above has no edge. The top of the last screen stays dark enough for the nav's cream ink.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { linkedSocials } from '#lib/home/data/socials.ts';
-	import { InView, ScrollProgress, reducedMotion } from '#lib/home/shared/motion.svelte.ts';
-	import { dawnVars } from '#lib/home/shared/dawn.ts';
+	import ridgeFar from '#lib/home/sections/hero/assets/hero-ridge-far.webp?w=2172;1600;1080&quality=55&enhanced';
+	import ridgeNear from '#lib/home/sections/hero/assets/hero-ridge-near.webp?w=2172;1600;1080&quality=60&enhanced';
+	import { InView } from '#lib/home/shared/motion.svelte.ts';
 	import { SOCIAL_ICON_PATHS } from './icons.ts';
-	import { LEGAL_LINKS, SUNRISE_LAYOUT, placeVars } from './layout.ts';
-	import portrait from './assets/sunrise-portrait.webp?w=320;240;160&enhanced';
+	import { LEGAL_LINKS } from './layout.ts';
+	import portrait from './assets/sunrise-portrait.webp?w=420;320;240&enhanced';
+	import still from './assets/dawn-still.webp?w=1200;840;560&quality=70&enhanced';
 
 	const socials = linkedSocials();
 	const legalLabels = {
@@ -28,422 +25,213 @@
 		contact: m.home_sunrise_legal_contact
 	};
 
-	const { desktop: d, mobile: mo } = SUNRISE_LAYOUT;
-	const place = {
-		sky: placeVars(d.sky, mo.sky),
-		sunGlow: placeVars(d.sunGlow, mo.sunGlow),
-		valley: placeVars(d.valley, mo.valley),
-		cliffPath: placeVars(d.cliffPath, mo.cliffPath),
-		coffee: placeVars(d.coffee, mo.coffee),
-		steam: placeVars(d.steam, mo.steam),
-		laptop: placeVars(d.laptop, mo.laptop),
-		laptopGlint: placeVars(d.laptopGlint, mo.laptopGlint)
-	};
-
-	// Seam geometry (shared/dawn.ts)
-	const seamVars = dawnVars();
-
-	let root: HTMLElement;
 	const near = new InView();
-
-	// JS fallback without scroll-driven animations, same range as the CSS one (`entry`: top at the viewport bottom → the
-	// section fully in, or its top at the viewport top when it is taller than the viewport).
-	const entering = new ScrollProgress({ mode: 'enter' });
-	let fallback = $state(false);
-	$effect(() => {
-		fallback = !reducedMotion.current && !CSS.supports('animation-timeline: view()');
-	});
-	$effect(() => {
-		if (!fallback) return;
-		const viewport = window.innerHeight;
-		const value = Math.min(1, (entering.current * viewport) / Math.max(1, Math.min(viewport, root.offsetHeight)));
-		root.style.setProperty('--sunrise', value.toFixed(4));
-		return () => root.style.removeProperty('--sunrise');
-	});
 </script>
 
-<footer
-	bind:this={root}
-	id="sunrise"
-	data-night-hour
-	class={['sunrise', near.current && 'is-near']}
-	aria-labelledby="home-sunrise-title"
-	style={seamVars}
-	{@attach fallback && entering.attach}
-	{@attach near.attach}
->
-	<h2 id="home-sunrise-title" class="sr-only">{m.home_sunrise_title()}</h2>
-
-	<div class="paper" aria-hidden="true"></div>
-
-	<div class="stage" aria-hidden="true">
-		<div class="placed sky" style={place.sky}>
-			<enhanced:img src="./assets/sunrise-sky.webp?w=1920;1440;1080;720" alt="" class="is-desktop" sizes="100vw" loading="lazy" decoding="async" />
-			<enhanced:img src="./assets/sunrise-sky-mobile.webp?w=1080;780;540" alt="" class="is-mobile" sizes="100vw" loading="lazy" decoding="async" />
-			<div class="placed sun-glow" style={place.sunGlow}></div>
+<footer id="sunrise" data-night-hour class={['sunrise', near.current && 'is-near']} aria-labelledby="home-sunrise-title" {@attach near.attach}>
+	<div class="morning">
+		<div class="sun" aria-hidden="true"></div>
+		<div class="ridge far" aria-hidden="true">
+			<enhanced:img src={ridgeFar} alt="" sizes="max(100vw, 60rem)" loading="lazy" decoding="async" />
 		</div>
-		<enhanced:img
-			src="./assets/sunrise-valley.webp?w=1920;1440;1080;720"
-			alt=""
-			class="placed art valley"
-			style={place.valley}
-			sizes="(min-width: 48rem) 100vw, 205vw"
-			loading="lazy"
-			decoding="async"
-		/>
-		<enhanced:img
-			src="./assets/sunrise-cliff-path.webp?w=1920;1440;1080;720"
-			alt=""
-			class="placed art path"
-			style={place.cliffPath}
-			sizes="(min-width: 48rem) 108vw, 150vw"
-			loading="lazy"
-			decoding="async"
-		/>
-		<enhanced:img
-			src="./assets/sunrise-coffee.webp?w=592;400;240"
-			alt=""
-			class="placed art"
-			style={place.coffee}
-			sizes="(min-width: 48rem) 9vw, 22vw"
-			loading="lazy"
-			decoding="async"
-		/>
-		<svg class="placed steam" style={place.steam} viewBox="0 0 40 120" preserveAspectRatio="none">
-			<path d="M15 118 C 7 100, 23 88, 15 70 S 7 40, 17 18" />
-			<path d="M25 118 C 33 98, 17 84, 27 64 S 35 36, 25 10" />
-			<path d="M20 118 C 14 104, 26 92, 20 78 S 14 56, 21 38" />
-		</svg>
-		<enhanced:img
-			src="./assets/sunrise-laptop.webp?w=980;720;480;320"
-			alt=""
-			class="placed art"
-			style={place.laptop}
-			sizes="(min-width: 48rem) 15vw, 32vw"
-			loading="lazy"
-			decoding="async"
-		/>
-		<div class="placed laptop-glint" style={place.laptopGlint}></div>
+		<div class="ridge near" aria-hidden="true">
+			<enhanced:img src={ridgeNear} alt="" sizes="max(100vw, 60rem)" loading="lazy" decoding="async" />
+		</div>
+		<div class="still" aria-hidden="true">
+			<svg class="steam" viewBox="0 0 60 120">
+				<path d="M24 120 C 12 98, 38 86, 25 62 S 14 28, 28 4" />
+				<path d="M38 120 C 50 100, 26 84, 39 58 S 50 26, 36 8" />
+			</svg>
+			<enhanced:img src={still} alt="" sizes="(min-width: 48rem) 34rem, 80vw" loading="lazy" decoding="async" />
+		</div>
+
+		<div class="farewell home-frame">
+			<enhanced:img class="portrait" src={portrait} alt={m.home_sunrise_portrait_alt()} sizes="(min-width: 48rem) 15rem, 8rem" loading="lazy" decoding="async" />
+			<h2 id="home-sunrise-title">{m.home_sunrise_title()}</h2>
+		</div>
 	</div>
 
-	<!-- The night ends in the dawn cloud bank's underside (shared/DawnBank.svelte); NightPage tracks this line for the nav ink. -->
-	<span class="night-clear" data-night-edge data-edge-clear="1" aria-hidden="true"></span>
-
-	<div class="bar">
-		<div class="brand">
-			<enhanced:img class="portrait" src={portrait} alt={m.home_sunrise_portrait_alt()} sizes="9rem" loading="lazy" decoding="async" />
-			<p class="wordmark font-display font-black tracking-wordmark uppercase">SOLO STACK</p>
+	<div class="ground">
+		<div class="bar home-frame">
+			<nav class="legal" aria-label={m.home_sunrise_footer_label()}>
+				<ul>
+					{#each LEGAL_LINKS as link (link.id)}
+						<li><a href={localizeHref(link.path)}>{legalLabels[link.id]()}</a></li>
+					{/each}
+				</ul>
+			</nav>
+			<nav class="socials" aria-label={m.home_sunrise_socials_label()}>
+				<ul>
+					{#each socials as social (social.id)}
+						<li>
+							<a href={social.url} target="_blank" rel="me noopener" aria-label={m.home_sunrise_social_link({ name: social.name })} title={social.name}>
+								<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={SOCIAL_ICON_PATHS[social.icon]} /></svg>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</nav>
 		</div>
-		<nav class="legal" aria-label={m.home_sunrise_footer_label()}>
-			<ul>
-				{#each LEGAL_LINKS as link (link.id)}
-					<li><a href={localizeHref(link.path)}>{legalLabels[link.id]()}</a></li>
-				{/each}
-			</ul>
-		</nav>
-		<nav class="socials" aria-label={m.home_sunrise_socials_label()}>
-			<ul>
-				{#each socials as social (social.id)}
-					<li>
-						<a href={social.url} target="_blank" rel="me noopener" aria-label={m.home_sunrise_social_link({ name: social.name })} title={social.name}>
-							<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={SOCIAL_ICON_PATHS[social.icon]} /></svg>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		</nav>
 	</div>
 </footer>
 
 <style>
-	/* Section scroll progress 0…1. Initial value 1 = the final sunrise (reduced motion, no JS, no support). */
-	@property --sunrise {
-		syntax: '<number>';
-		inherits: true;
-		initial-value: 1;
-	}
-
+	/* `--land`: width of the ridge art (3:1). `--ink`: the ridge's own ink, so ridge and ground are one shape. */
 	.sunrise {
+		--land: max(100vw, 60rem);
+		--ink: #0d0d0d;
 		position: relative;
-		container-type: inline-size;
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
 		overflow: clip;
-		color: var(--color-night);
-		/*
-		 * Overlaps the cinema (shared/dawn.ts): the top line sits inside the dawn cloud bank's opaque band and feathers in with the
-		 * painted soft edge, so neither the line nor the cinema's bottom ever shows. The cliff, mascot and screen of the cinema
-		 * paint above (z-index 3), the bank between.
-		 */
-		--overlap: var(--dawn-overlap);
-		--fade: var(--dawn-fade);
-		--clear: var(--dawn-clear);
-		margin-top: calc(var(--overlap) * -1);
-		/* the bottom-anchored 16:9 stage rises 6vw above the top (hidden under the bank): the far ridge sits right below it */
-		min-height: calc(100vw * 9 / 16 - 6vw);
-		mask:
-			var(--feather-up) top / 100% var(--fade) repeat-x,
-			linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--fade) + 1px) no-repeat;
 	}
 
-	@media (prefers-reduced-motion: no-preference) {
-		@supports (animation-timeline: view()) {
-			.sunrise {
-				animation: sunrise-progress linear both;
-				animation-timeline: view();
-				animation-range: entry 0% entry 100%;
-			}
-		}
+	.morning {
+		position: relative;
+		isolation: isolate;
+		height: clamp(50rem, 128svh, 82rem);
+		background: linear-gradient(
+			in oklab to bottom,
+			transparent,
+			rgb(44 34 24 / 0.75) 14%,
+			#553817 26%,
+			#99641f 37%,
+			#d99f3c 47%,
+			var(--color-butter) 57%,
+			#fee6a4 74%,
+			#fff1c9 84%
+		);
 	}
 
-	@keyframes sunrise-progress {
-		from {
-			--sunrise: 0;
-		}
-		to {
-			--sunrise: 1;
-		}
-	}
-
-	/* Butter paper behind everything; matches the sky plates' bottom band and the banner. */
-	.paper {
+	/* The hero's moon was cut by the same hills */
+	.sun {
 		position: absolute;
-		inset: 0;
-		background: var(--color-butter);
+		left: 74%;
+		bottom: calc(var(--land) * 0.115);
+		width: calc(var(--land) * 0.17);
+		aspect-ratio: 1;
+		translate: -50% 0;
+		border-radius: 50%;
+		background: #fffaf0;
+		box-shadow:
+			0 0 calc(var(--land) * 0.03) calc(var(--land) * 0.01) #fff6dc,
+			0 0 calc(var(--land) * 0.12) calc(var(--land) * 0.05) rgb(255 246 220 / 0.55);
 	}
 
-	/* Sinks a little while the footer enters, so the baked sun rises behind the valley. Its top is under the cloud bank. */
-	.sky {
-		translate: 0 calc((1 - var(--sunrise)) * 6%);
+	.ridge {
+		position: absolute;
+		left: 50%;
+		bottom: 0;
+		width: var(--land);
+		aspect-ratio: 3;
+		translate: -50% 0;
+		pointer-events: none;
 	}
 
-	.sky :global(img) {
+	.ridge :global(img),
+	.still :global(img) {
 		display: block;
 		width: 100%;
-		height: 100%;
-	}
-
-	.sky :global(img.is-mobile) {
-		display: none;
-	}
-
-	.sun-glow {
-		border-radius: 50%;
-		background: radial-gradient(
-			circle,
-			color-mix(in oklab, var(--color-moonlight) 60%, transparent) 0 18%,
-			color-mix(in oklab, var(--color-moonlight) 28%, transparent) 38%,
-			transparent 70%
-		);
-		opacity: calc(0.2 + 0.8 * var(--sunrise));
-	}
-
-	.stage {
-		position: absolute;
-		left: 0;
-		bottom: 0;
-		width: 100%;
-		aspect-ratio: 2560 / 1440;
-		pointer-events: none;
-		user-select: none;
-	}
-
-	.placed {
-		position: absolute;
-		left: var(--dx);
-		top: var(--dy);
-		width: var(--dw);
-		height: var(--dh);
-		/* layers wider than the stage (Tailwind's preflight caps images at 100%) */
-		max-width: none;
-	}
-
-	.art {
 		height: auto;
+		scale: -1 1;
 	}
 
-	.stage > :global(img) {
+	/* Hills in the morning haze */
+	.far {
+		bottom: calc(var(--land) * -0.03);
+		opacity: 0.82;
+		filter: invert(0.2) sepia(1) saturate(1.4);
+	}
+
+	.near {
+		bottom: calc(var(--land) * -0.075);
+	}
+
+	.still {
 		position: absolute;
+		right: max(var(--page-gutter), (100vw - var(--home-max)) / 2);
+		bottom: calc(var(--land) * 0.012);
+		width: min(34rem, 37vw);
 	}
 
-	/* Valley mist and the lowest rocks dissolve into the paper above the bar. */
-	.valley {
-		mask-image: linear-gradient(to bottom, black 62%, transparent 96%);
-	}
-
-	.path {
-		mask-image: linear-gradient(to bottom, black 68%, transparent 100%);
+	/* the rock sinks into the ground */
+	.still :global(img) {
+		mask: linear-gradient(#000 62%, transparent 96%);
 	}
 
 	.steam {
-		fill: none;
-		stroke: color-mix(in oklab, var(--color-moonlight) 75%, transparent);
-		stroke-width: 2.6;
-		stroke-linecap: round;
-		filter: blur(1.4px);
-		mask-image: linear-gradient(to top, black 35%, transparent 95%);
-		overflow: visible;
-	}
-
-	.steam path {
-		opacity: 0.5;
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.steam path {
-			animation: steam-rise 4.8s ease-in-out infinite;
-		}
-
-		.steam path:nth-child(2) {
-			animation-delay: -1.6s;
-			animation-duration: 5.6s;
-		}
-
-		.steam path:nth-child(3) {
-			animation-delay: -3.1s;
-			animation-duration: 4.2s;
-		}
-
-		.sunrise:not(.is-near) .steam path {
-			animation-play-state: paused;
-		}
-	}
-
-	@keyframes steam-rise {
-		0% {
-			opacity: 0;
-			transform: translateY(8px) scaleX(0.9);
-		}
-		40% {
-			opacity: 0.75;
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-14px) scaleX(1.15);
-		}
-	}
-
-	/* Warm glint where the low sun catches the lid; grows with --sunrise. */
-	.laptop-glint {
-		border-radius: 50%;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in oklab, var(--color-moonlight) 55%, transparent),
-			color-mix(in oklab, var(--color-butter) 18%, transparent) 55%,
-			transparent 100%
-		);
-		mix-blend-mode: screen;
-		opacity: calc(var(--sunrise) * 0.8);
-		pointer-events: none;
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.laptop-glint {
-			animation: glint 6.5s ease-in-out infinite;
-		}
-
-		.sunrise:not(.is-near) .laptop-glint {
-			animation-play-state: paused;
-		}
-	}
-
-	@keyframes glint {
-		50% {
-			scale: 1.12 0.9;
-			filter: brightness(1.2);
-		}
-	}
-
-	/* Down to the dawn bank's ragged underside (shared/dawn.ts `clear`); NightPage's nav/rail ink switch reads this box. */
-	.night-clear {
 		position: absolute;
-		inset: 0 0 auto;
-		height: var(--clear);
-		pointer-events: none;
+		left: 22%;
+		bottom: 97%;
+		width: 11%;
+		fill: none;
+		stroke: rgb(255 255 255 / 0.75);
+		stroke-width: 3.5;
+		stroke-linecap: round;
+		mask: linear-gradient(transparent, #000 45%, #000 80%, transparent);
+	}
+
+	.farewell {
+		position: absolute;
+		inset: 47% 0 auto;
+		display: flex;
+		align-items: center;
+		gap: clamp(1.25rem, 2.6vw, 2.75rem);
+	}
+
+	.farewell :global(.portrait) {
+		width: clamp(7rem, 14vw, 13rem);
+		height: auto;
+		flex: none;
+	}
+
+	h2 {
+		max-width: 9.5em;
+		font-family: var(--font-display);
+		font-size: clamp(2.25rem, 5.6vw, 5.25rem);
+		font-weight: 900;
+		line-height: 0.98;
+		letter-spacing: var(--tracking-wordmark);
+		text-wrap: balance;
+		color: var(--ink);
+	}
+
+	/* The last ground */
+	.ground {
+		position: relative;
+		background: var(--ink);
+		color: color-mix(in oklab, var(--color-cream) 82%, transparent);
 	}
 
 	.bar {
-		position: relative;
-		z-index: 1;
-		display: grid;
-		grid-template-columns: auto 1fr auto;
-		/* links and icons sit on the wordmark's baseline, not centered on the taller portrait */
-		align-items: last baseline;
-		gap: 1.5rem clamp(2rem, 5vw, 5rem);
-		padding: 2rem var(--page-gutter) var(--bottom-gutter);
-	}
-
-	/* Owner photo as a duotone print (ochre + anthracite, build-assets.mjs `portrait`), multiplied into the paper. */
-	.brand {
-		--wordmark-size: clamp(2rem, 3.4vw, 3.25rem);
-
 		display: flex;
-		align-items: last baseline;
-		gap: calc(var(--wordmark-size) * 0.3);
-	}
-
-	/* Bottom-aligned, outside the baseline group: the brand's (and so the bar's) baseline is the wordmark's alone, which the legal
-	   links share. The wash-edge tail of the bust hangs below the line, so the visible ink ends on that baseline. */
-	.portrait {
-		flex: none;
-		align-self: flex-end;
-		width: auto;
-		height: calc(var(--wordmark-size) * 2.75);
-		margin-bottom: calc(var(--wordmark-size) * -0.42);
-		mix-blend-mode: multiply;
-		user-select: none;
-	}
-
-	.wordmark {
-		font-size: var(--wordmark-size);
-		line-height: 1;
-		white-space: nowrap;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 2rem;
+		padding-block: 1rem clamp(1.25rem, 3vh, 2.25rem);
 	}
 
 	.legal ul,
 	.socials ul {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
 	}
 
 	.legal ul {
-		gap: 0.5rem clamp(1.5rem, 3vw, 3rem);
-		font-size: 0.95rem;
-		font-weight: 500;
+		column-gap: 1.75rem;
 	}
 
 	.legal a {
-		position: relative;
-		display: inline-block;
-		padding-block: 0.6rem;
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font-size: 0.9375rem;
+		font-weight: 500;
+		transition: color var(--dur-hover) ease;
 	}
 
-	/* The page-wide link mark: the hand-drawn underline, in anthracite on the paper */
-	.legal a::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0.15rem;
-		height: 0.45rem;
-		background: currentColor;
-		mask: var(--ink-underline) center / 100% 100% no-repeat;
-		scale: 0 1;
-		transform-origin: left;
-		transition: scale var(--dur-state) var(--ease-settle);
-	}
-
-	.legal a:hover::after {
-		scale: 1 1;
-	}
-
-	/* 44px targets; the last icon (not its hit area) ends on the gutter */
+	/* the glyphs end on the column's edge */
 	.socials ul {
-		gap: 0.25rem;
-		justify-content: flex-end;
-		margin-right: -0.75rem;
+		margin-inline: -0.8rem;
 	}
 
 	.socials a {
@@ -451,121 +239,86 @@
 		place-items: center;
 		width: 2.75rem;
 		height: 2.75rem;
-		border-radius: 50%;
-		color: var(--color-night);
-		transition:
-			background-color var(--dur-hover) ease,
-			color var(--dur-hover) ease;
-	}
-
-	.socials a:hover {
-		background-color: var(--color-night);
-		color: var(--color-butter);
+		transition: color var(--dur-hover) ease;
 	}
 
 	.socials svg {
-		width: 1.25rem;
-		height: 1.25rem;
+		width: 1.15rem;
+		height: 1.15rem;
 		fill: currentColor;
 	}
 
-	.sunrise :focus-visible {
-		outline-color: var(--color-night);
+	.ground a:hover {
+		color: var(--color-butter);
 	}
 
+	.ground a:focus-visible {
+		outline: 2px solid var(--color-butter);
+		outline-offset: 2px;
+		border-radius: 0.3em;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.steam path {
+			stroke-dasharray: 46 26;
+			animation: steam 6s linear infinite;
+		}
+
+		.steam path:last-child {
+			animation-duration: 7.6s;
+		}
+
+		.sunrise:not(.is-near) .steam path {
+			animation-play-state: paused;
+		}
+	}
+
+	@keyframes steam {
+		to {
+			stroke-dashoffset: -72;
+		}
+	}
+
+	/* Phones: portrait above the line, the still in the middle of the ground */
 	@media (max-width: 47.99rem) {
-		.sky :global(img.is-desktop) {
-			display: none;
-		}
-
-		.sky :global(img.is-mobile) {
-			display: block;
-		}
-
 		.sunrise {
-			--overlap: var(--dawn-overlap-m);
-			--fade: var(--dawn-fade-m);
-			--clear: var(--dawn-clear-m);
-			min-height: 0;
-			--stage-margin: 20cqw;
+			--land: 60rem;
 		}
 
-		/* In the flow: a short band of dawn sky under the cloud bank, then the square scene, then the footer bar. The far ridge
-		   sits ~40vw under the bank's underside. */
-		.stage {
-			position: relative;
-			bottom: auto;
-			flex: none;
-			aspect-ratio: 1;
-			margin-top: var(--stage-margin);
+		.morning {
+			height: clamp(48rem, 122svh, 64rem);
 		}
 
-		.placed {
-			left: var(--mx);
-			top: var(--my);
-			width: var(--mw);
-			height: var(--mh);
+		.farewell {
+			top: 45%;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 0.75rem;
 		}
 
-		.art {
-			height: auto;
+		.sun {
+			left: 78%;
 		}
 
-		/* Left-aligned on the column like the site footer on phones: brand line, legal links in one row, platforms in one row */
+		.still {
+			right: 50%;
+			translate: 50% 0;
+			width: min(80vw, 24rem);
+		}
+
 		.bar {
-			grid-template-columns: minmax(0, 1fr);
-			justify-items: start;
-			text-align: start;
-			gap: 1.25rem;
-			padding-bottom: 2.5rem;
-		}
-
-		/* photo + wordmark on one line: ~78vw at the smallest phones */
-		.brand {
-			--wordmark-size: clamp(2rem, 10.5vw, 3.5rem);
-		}
-
-		/* one wrapping row; the first link's text starts on the column edge */
-		.legal ul {
-			gap: 0 1.5rem;
-			font-size: 1rem;
-		}
-
-		.legal a {
-			display: inline-flex;
-			align-items: center;
-			min-height: 2.75rem;
-			padding-block: 0;
-		}
-
-		.legal a::after {
-			bottom: 0.35rem;
-		}
-
-		/*
-		 * All platforms in one row across the column. Each target is 44px tall and shares the column's width (~40px at 390px);
-		 * the row reaches 0.8rem past both edges, so the first and last glyph sit on the column edges.
-		 */
-		.socials {
-			justify-self: stretch;
+			flex-direction: column;
+			align-items: flex-start;
 		}
 
 		.socials ul {
-			flex-wrap: nowrap;
-			justify-content: flex-start;
-			gap: 0;
-			margin-inline: -0.8125rem;
-		}
-
-		.socials li {
-			flex: 1 1 0;
-			min-width: 0;
-			max-width: 2.75rem;
+			display: grid;
+			grid-template-columns: repeat(5, 3.25rem);
+			margin-inline: -1.05rem 0;
 		}
 
 		.socials a {
-			width: 100%;
-			border-radius: 0.75rem;
+			width: 3.25rem;
 		}
 	}
 </style>

@@ -32,9 +32,17 @@ export function decodeXml(text: string): string {
 const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`))?.[1];
 const attribute = (xml: string, name: string, attr: string) => xml.match(new RegExp(`<${name}\\s[^>]*?${attr}="([^"]*)"`))?.[1];
 
-/** Parse the newest `<entry>` of a YouTube channel Atom feed. Small and DOM-free (runs on Workers and at build time). */
+const entries = (xml: string) => Array.from(xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/g), (match) => match[1]!);
+const isShort = (entry: string) => /\/shorts\//.test(attribute(entry, 'link', 'href') ?? '');
+
+/**
+ * Parse the newest full video of a YouTube channel Atom feed (newest entry first). Shorts link to `/shorts/<id>` and are portrait, so
+ * the homepage's 16:9 screen skips them; a feed with nothing but Shorts returns the newest one. Small and DOM-free (runs on Workers and
+ * at build time).
+ */
 export function parseLatestVideo(xml: string): unknown {
-	const entry = tag(xml, 'entry');
+	const all = entries(xml);
+	const entry = all.find((candidate) => !isShort(candidate)) ?? all[0];
 	if (!entry) return null;
 	const id = tag(entry, 'yt:videoId')?.trim();
 	return {

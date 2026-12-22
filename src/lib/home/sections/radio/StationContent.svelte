@@ -40,8 +40,7 @@
 		font-size: 0.66rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--color-butter);
-		opacity: 0.8;
+		opacity: 0.75;
 	}
 
 	.line {
@@ -53,7 +52,6 @@
 	}
 
 	a.line:hover {
-		color: var(--color-cream);
 		text-decoration: underline;
 	}
 </style>

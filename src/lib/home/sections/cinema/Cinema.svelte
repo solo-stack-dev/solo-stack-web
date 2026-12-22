@@ -1,38 +1,33 @@
 <!--
 	@component
-	04:00 Open air cinema: the mascot's laptop on the cliff projects the latest video into a painted frame.
+	The open air cinema: the latest full video is the only light of the scene, the mascot sits in the grass in front of it. Beside the
+	screen the articles of the earlier videos, so the blog is one step away.
 
-	- Facade: self-hosted thumbnail (./thumbnail.ts) + moon play button; no request to YouTube before the click.
+	- Facade: self-hosted thumbnail (./thumbnail.ts) + play button; no request to YouTube before the click.
 	- First click: the consent panel (#lib/components/site/YouTubeConsent.svelte) over the thumbnail. Its button loads the
-	  youtube-nocookie.com iframe with autoplay (the click is the user gesture); the beam brightens.
-	- No video (empty feed or offline build): the painted projection fills the screen (docs/art/site/round-2/cinema-projection.png);
-	  the message and the channel link sit centered on a soft ink scrim over its calm sky.
-	- The frame keeps its light where the beam arrives (left edge on desktop, bottom edge on mobile); on the three sides away
-	  from it the light reaches the picture only in a few stretches with fully unlit gaps between them and dark corners
-	  (./layout.ts EDGE_LIGHT), so the boundary is one broken edge of projected light, not a drawn rectangle.
-	- Heading: left of the screen, level with its top, above the mascot (desktop); above the frame (mobile).
-	- The 06:00 dawn cloud bank (shared/DawnBank.svelte) rolls over the landscape's bottom: the cliff dissolves into it; cliff,
-	  mascot, beam, frame, screen and heading paint in front of it (z-index 3), the plate behind.
-	- Dust motes (CSS) pause off screen; reduced motion: no motes, no beam animation.
-	- Rects: ./layout.ts. Dev only: `?cinema=demo` (public demo video), `?cinema=empty`.
+	  youtube-nocookie.com iframe with autoplay (the click is the user gesture); the light on the wall brightens.
+	- No video (empty feed or offline build): the screen stays dark with the message and the channel link.
+	- Dev only: `?cinema=demo` (public demo video), `?cinema=empty`.
 -->
 <script lang="ts">
 	import { dev } from '$app/env';
 	import { m } from '#lib/paraglide/messages.js';
-	import SceneLabel from '#lib/home/shared/SceneLabel.svelte';
+	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
+	import { formatDate, postHref, postsFor } from '#lib/blog/content.ts';
+	import { getPosts } from '#lib/blog/posts.remote.ts';
+	import groundLine from '#lib/blog/assets/ink-ground.svg?url';
+	import YouTubeConsent from '#lib/components/site/YouTubeConsent.svelte';
 	import { YOUTUBE_CHANNEL_URL } from '#lib/home/data/socials.ts';
 	import type { LatestVideo } from '#lib/home/data/youtube.ts';
 	import { getLatestVideo } from '#lib/home/data/youtube.remote.ts';
-	import { InView } from '#lib/home/shared/motion.svelte.ts';
-	import { NIGHT_HOURS } from '#lib/home/night.ts';
-	import PaperGrain from '#lib/home/shared/PaperGrain.svelte';
-	import YouTubeConsent from '#lib/components/site/YouTubeConsent.svelte';
-	import StarField from '#lib/home/shared/StarField.svelte';
-	import { dawnVars } from '#lib/home/shared/dawn.ts';
-	import { CINEMA_LAYOUT, SCREEN_GROW, beamMask, edgeVars, placeVars } from './layout.ts';
+	import mascot from '#lib/stats/assets/stats-mascot-sitting.webp?w=700;460;300&quality=70&enhanced';
 	import VideoThumbnail from './VideoThumbnail.svelte';
 
+	/** Articles beside the screen. */
+	const MORE = 3;
+
 	const latest = $derived(await getLatestVideo());
+	const posts = $derived(postsFor(await getPosts(), getLocale()));
 
 	// Dev-only `?cinema=` preview (the feed may be empty in dev); tree-shaken from production.
 	let preview = $state<string | null>(null);
@@ -48,98 +43,31 @@
 	};
 	const video = $derived(dev && preview === 'demo' ? DEV_DEMO : dev && preview === 'empty' ? null : latest);
 
+	/** The article about the video on the screen, and the others. */
+	const article = $derived(posts.find((post) => post.youtubeId === video?.id));
+	const more = $derived(posts.filter((post) => post !== article).slice(0, MORE));
+
 	let playing = $state(false);
 	let asking = $state(false);
 	let thumbnailFailed = $state(false);
-	const near = new InView({ rootMargin: '10% 0px' });
-
-	const { desktop: d, mobile: mo } = CINEMA_LAYOUT;
-	const place = {
-		window: placeVars(d.window, mo.window),
-		frame: placeVars(d.frame, mo.frame),
-		caption: placeVars(d.caption, mo.caption),
-		cliff: placeVars(d.cliff, mo.cliff),
-		mascot: placeVars(d.mascot, mo.mascot)
-	};
-	// The broken light edge: frame mask strips and CSS edge strokes from the same lit stretches (./layout.ts)
-	const edge = edgeVars();
-	const screenStyle = `${place.window}; --grow: ${SCREEN_GROW}; ${edge.screen}`;
-	const frameStyle = `${place.frame}; ${edge.frame}`;
-	const beamStyle = [
-		`--d-mask: ${beamMask('desktop')}`,
-		`--m-mask: ${beamMask('mobile')}`,
-		`--d-apex: ${d.beam.apex.x}% ${d.beam.apex.y}%`,
-		`--m-apex: ${mo.beam.apex.x}% ${mo.beam.apex.y}%`
-	].join('; ');
-	const beamArtStyle = [
-		`--dw: ${d.beamTexture.w}%`,
-		`--dh: ${d.beamTexture.h}%`,
-		`--d-transform: ${d.beamTexture.transform}`,
-		`--mw: ${mo.beamTexture.w}%`,
-		`--mh: ${mo.beamTexture.h}%`,
-		`--m-transform: ${mo.beamTexture.transform}`
-	].join('; ');
-	const dust = d.dust.map((mote, index) => {
-		const mobile = mo.dust[index];
-		return `${placeVars(mote, mobile)}; --size: ${mote.size}px; --delay: ${mote.delay}s; --duration: ${mote.duration}s; --drift-x: ${mote.drift.x}px; --drift-y: ${mote.drift.y}px`;
-	});
-
-	// Seam geometry (cloud bank) and the stage anchors of the heading.
-	const sectionStyle = `${dawnVars()}; --window-top: ${d.window.y / 100}; --frame-left: ${d.frame.x / 100}; --frame-top-m: ${mo.frame.y / 100}`;
-
-	// 04:00 sky color for .backdrop (see the note there).
-	const SKY = NIGHT_HOURS.find((hour) => hour.id === 'cinema')!.sky;
 
 	const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
-
-	function play() {
-		playing = true;
-	}
 </script>
 
 <section
 	id="cinema"
 	data-night-hour
-	class={['cinema', playing && 'is-playing', near.current && 'is-near', !video && 'is-empty']}
+	class={['cinema home-frame', playing && 'is-playing']}
 	aria-labelledby="home-cinema-title"
-	style={sectionStyle}
-	style:--cinema-sky={SKY}
+	style:--ground-line={`url("${groundLine}")`}
 >
-	<div class="backdrop" aria-hidden="true">
-		<StarField density={0.45} brightness={0.85} seed={404} />
-	</div>
-	<h2 id="home-cinema-title" class="heading night-heading"><SceneLabel id="cinema" />{m.home_cinema_title()}</h2>
+	<header class="head">
+		<h2 id="home-cinema-title" class="night-heading">{m.home_cinema_title()}</h2>
+		<p class="home-lead">{m.home_cinema_intro()}</p>
+	</header>
 
-	<div class="stage" {@attach near.attach}>
-		<enhanced:img src="./assets/cinema-landscape.webp?w=1920;1536;1080" alt="" class="layer landscape is-desktop" sizes="100vw" loading="lazy" decoding="async" />
-		<enhanced:img src="./assets/cinema-landscape-mobile.webp?w=1080;828;640" alt="" class="layer landscape is-mobile" sizes="100vw" loading="lazy" decoding="async" />
-		<!-- Extra grain: the plate's repainted sky is smoother than its original pigment. -->
-		<div class="sky-grain" aria-hidden="true"><PaperGrain fixed={false} opacity={0.08} /></div>
-		<enhanced:img
-			src="./assets/cinema-cliff.webp?w=1582;1200;1100;960;760"
-			alt=""
-			class="placed cliff"
-			style={place.cliff}
-			sizes="(min-width: 48rem) 41vw, 81vw"
-			loading="lazy"
-			decoding="async"
-		/>
-		<!-- Shiny egg: its golden filter fallback and sparkle target this wrapper (no golden sitting art). -->
-		<div class="placed mascot" style={place.mascot}>
-			<enhanced:img src="./assets/mascot-cinema-sitting.webp?w=480;300" alt="" class="mascot-art" sizes="(min-width: 48rem) 10vw, 19vw" loading="lazy" decoding="async" />
-		</div>
-
-		<div class="beam" style={beamStyle} aria-hidden="true">
-			<div class="beam-light"></div>
-			<div class="beam-art" style={beamArtStyle}>
-				<enhanced:img src="./assets/cinema-beam.webp?w=700;450" alt="" class="beam-texture" sizes="40vw" loading="lazy" decoding="async" />
-			</div>
-			{#each dust as style, index (index)}
-				<span class="dust" {style}></span>
-			{/each}
-		</div>
-
-		<div class="placed screen" style={screenStyle}>
+	<div class="stage">
+		<div class="screen">
 			{#if video && playing}
 				<iframe
 					class="player"
@@ -152,744 +80,300 @@
 			{:else if video}
 				<button type="button" class="facade" aria-label={m.home_cinema_play_label({ title: video.title })} inert={asking} onclick={() => (asking = true)}>
 					{#if !thumbnailFailed}
-						<!-- The window is 1344/2560 of the stage on desktop, 907/1080 on mobile (./layout.ts) -->
-						<VideoThumbnail id={video.id} class="thumbnail" sizes="(min-width: 48rem) 53vw, 84vw" loading="lazy" onerror={() => (thumbnailFailed = true)} />
+						<VideoThumbnail id={video.id} class="thumbnail" sizes="(min-width: 64rem) min(64vw, 56rem), 94vw" loading="lazy" onerror={() => (thumbnailFailed = true)} />
 					{/if}
-					<span class="moon" aria-hidden="true"><span class="moon-play"></span></span>
+					<span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.2 5.2v13.6L19 12z" fill="currentColor" /></svg></span>
 				</button>
 				{#if asking}
-					<YouTubeConsent onaccept={play} />
+					<YouTubeConsent onaccept={() => (playing = true)} />
 				{/if}
 			{:else}
 				<div class="empty">
-					<enhanced:img
-						src="./assets/cinema-projection.webp?w=1664;1280;960;640"
-						alt=""
-						class="projection"
-						sizes="(min-width: 48rem) 53vw, 84vw"
-						loading="lazy"
-						decoding="async"
-					/>
-					<div class="empty-copy">
-						<p class="empty-line">{m.home_cinema_empty()}</p>
-						<a class="link empty-link" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">
-							{m.home_cinema_channel_link()}<span class="arrow" aria-hidden="true">&thinsp;→</span><span class="sr-only"> ({m.home_cinema_new_tab()})</span>
-						</a>
-					</div>
+					<p>{m.home_cinema_empty()}</p>
+					<a class="text-link" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">
+						{m.home_cinema_channel_link()}<span class="sr-only"> ({m.home_cinema_new_tab()})</span>
+					</a>
 				</div>
 			{/if}
 		</div>
-		<enhanced:img
-			src="./assets/cinema-frame.webp?w=1925;1400;1000;700"
-			alt=""
-			class="placed frame"
-			style={frameStyle}
-			sizes="(min-width: 48rem) 61vw, 97vw"
-			loading="lazy"
-			decoding="async"
-		/>
+
+		<div class="ground" aria-hidden="true"></div>
+		<div class="mascot" aria-hidden="true">
+			<enhanced:img src={mascot} alt="" sizes="(min-width: 64rem) 17rem, 34vw" loading="lazy" decoding="async" />
+		</div>
 
 		{#if video}
-			<div class={['placed caption font-mono', d.caption.align === 'center' && 'd-center', mo.caption.align === 'center' && 'm-center']} style={place.caption}>
-				<p class="title text-sm tracking-wide md:text-base">{video.title}</p>
-				<a class="link label" href={video.url} target="_blank" rel="noopener">
-					{m.home_cinema_watch_link()}<span class="arrow" aria-hidden="true"> →</span><span class="sr-only"> ({m.home_cinema_new_tab()})</span>
-				</a>
+			<div class="caption">
+				<p class="title">{video.title}</p>
+				<p class="links">
+					{#if article}
+						<a class="text-link" href={postHref(article)} lang={article.lang === getLocale() ? undefined : article.lang}>{m.home_cinema_article_link()}</a>
+					{/if}
+					<a class="text-link" href={video.url} target="_blank" rel="noopener">
+						{m.home_cinema_watch_link()}<span class="sr-only"> ({m.home_cinema_new_tab()})</span>
+					</a>
+				</p>
 			</div>
 		{/if}
 	</div>
+
+	{#if more.length}
+		<aside class="more" aria-labelledby="home-cinema-more">
+			<h3 id="home-cinema-more">{m.home_cinema_more_title()}</h3>
+			<ul>
+				{#each more as post (post.slug)}
+					<li>
+						<a href={postHref(post)} lang={post.lang === getLocale() ? undefined : post.lang}>
+							<span class="post-title">{post.title}</span>
+							<span class="post-meta">{formatDate(post.publishedAt)} · {m.blog_reading_time({ minutes: post.readingMinutes })}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+			<a class="text-link" href={localizeHref('/blog')}>{m.home_cinema_all_link()}</a>
+		</aside>
+	{/if}
 </section>
 
 <style>
 	.cinema {
 		position: relative;
-		/* The 16:9 stage fits the width; taller viewports get extra sky above it (the landscape's sky is transparent). */
-		min-height: max(100svh, 56.25vw);
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
-		overflow-x: clip;
-		/* Starts in open sky (its backdrop feathers in at the top); only its own links and buttons take pointer events. */
-		pointer-events: none;
-		container-type: inline-size;
-		/* The 16:9 stage is bottom-anchored: the heading sits left of the screen, level with the window's top */
-		--stage-top: calc(100% - 100cqw * 1440 / 2560);
-		--heading-y: calc(var(--stage-top) + 100cqw * 1440 / 2560 * var(--window-top));
-		/* the cliff dissolves into the dawn cloud bank (shared/dawn.ts) */
-		--cliff-cut: var(--dawn-cliff-cut);
-		--cliff-fade: var(--dawn-cliff-fade);
+		display: grid;
+		gap: clamp(2.5rem, 5vw, 4.5rem) clamp(2rem, 4.5vw, 5rem);
+		padding-block: var(--scene-air);
 	}
 
-	.heading {
-		position: absolute;
-		z-index: 3;
-		top: var(--heading-y);
-		left: var(--page-gutter);
-		/* left of the frame's painted edge */
-		width: calc(100cqw * var(--frame-left) - var(--page-gutter) - 2rem);
-	}
-
-	.cinema :is(a, button, iframe) {
-		pointer-events: auto;
-	}
-
-	/*
-	 * Own 04:00 backdrop (NIGHT_HOURS color + sparse local stars): here the global sky already blends toward butter (its 06:00
-	 * stop is the page end) and its stars fade out, but 04:00 must stay dark until the sunrise's night edge passes.
-	 */
-	.backdrop {
-		position: absolute;
-		inset: 0;
-		background: var(--cinema-sky);
-		/* painted soft edge (shared/transitions.ts): the top third feathers seamlessly into the sky above */
-		mask:
-			var(--feather-up) top / 100% 34% no-repeat,
-			linear-gradient(#000 0 0) bottom / 100% 66.5% no-repeat;
-		pointer-events: none;
-	}
-
+	/* The screen's light on the night around it: the one light of this scene */
 	.stage {
 		position: relative;
-		width: 100%;
-		aspect-ratio: 2560 / 1440;
+		min-width: 0;
+		isolation: isolate;
 	}
 
-	.layer {
+	.stage::before {
+		content: '';
 		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-		user-select: none;
-	}
-
-	/* Elements placed on the stage by layout.ts (desktop vars, mobile vars below) */
-	.placed {
-		position: absolute;
-		left: var(--dx);
-		top: var(--dy);
-		width: var(--dw);
-		height: var(--dh);
-	}
-
-	.is-mobile {
-		display: none;
-	}
-
-	/* Opaque plate: its top melts into the backdrop above the stage. */
-	.landscape {
-		mask:
-			var(--feather-up) top / 100% 12% no-repeat,
-			linear-gradient(#000 0 0) bottom / 100% 88.5% no-repeat;
-	}
-
-	.sky-grain {
-		position: absolute;
-		inset: 0 0 55%;
-		pointer-events: none;
-		mask-image: linear-gradient(#000 70%, transparent);
-	}
-
-	/* In front of the dawn cloud bank (z-index 2, shared/DawnBank.svelte); the landscape plate stays behind it. */
-	.cliff,
-	.mascot,
-	.beam,
-	.screen,
-	.frame,
-	.caption {
-		z-index: 3;
-	}
-
-	.cliff,
-	.frame {
-		height: auto;
-		pointer-events: none;
-		user-select: none;
-	}
-
-	/* The cliff's foot dissolves into the cloud bank in a painted edge and is gone inside its opaque band (shared/dawn.ts). */
-	.cliff {
-		mask:
-			linear-gradient(#000 0 0) top / 100% calc(100% - var(--cliff-cut) - var(--cliff-fade) + 1px) no-repeat,
-			var(--feather-down) left 0 bottom var(--cliff-cut) / 100% var(--cliff-fade) repeat-x;
-	}
-
-	.mascot {
-		pointer-events: none;
-	}
-
-	.mascot-art {
-		display: block;
-		width: 100%;
-		height: 100%;
-		user-select: none;
-	}
-
-	/* Light cone from the laptop to the frame: a soft CSS glow plus the painted beam, both added with screen. */
-	.beam {
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		mix-blend-mode: screen;
-		opacity: 0.62;
-		transition:
-			opacity 900ms ease,
-			filter 900ms ease;
-	}
-
-	.beam-light {
-		position: absolute;
-		inset: 0;
-		mask-image: var(--d-mask);
-		mask-size: 100% 100%;
-		mask-repeat: no-repeat;
-		opacity: 0.55;
+		z-index: -1;
+		inset: -30% -28% 0;
 		background: radial-gradient(
-			circle at var(--d-apex),
-			color-mix(in oklab, var(--color-moonlight) 95%, transparent) 0,
-			color-mix(in oklab, var(--color-butter) 75%, transparent) 12%,
-			color-mix(in oklab, var(--color-ochre) 35%, transparent) 45%,
-			color-mix(in oklab, var(--color-ochre) 18%, transparent) 70%
+			closest-side,
+			color-mix(in oklab, var(--color-butter) 26%, transparent) 38%,
+			color-mix(in oklab, var(--color-ochre) 12%, transparent) 62%,
+			transparent
 		);
+		opacity: 0.8;
+		pointer-events: none;
+		transition: opacity 900ms ease;
 	}
 
-	/* The painted beam (cropped canvas at the stage origin), mapped onto the cone by layout.ts's affine transform */
-	.beam-art {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: var(--dw);
-		height: var(--dh);
-		transform-origin: 0 0;
-		transform: var(--d-transform);
-		opacity: 0.75;
+	.is-playing .stage::before {
+		opacity: 1;
 	}
 
-	.beam-texture {
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
-
-	.cinema:has(.facade:hover, .facade:focus-visible) .beam {
-		opacity: 0.75;
-	}
-
-	.is-playing .beam {
-		opacity: 0.95;
-		filter: brightness(1.12);
-	}
-
-	.dust {
-		position: absolute;
-		left: var(--dx);
-		top: var(--dy);
-		width: var(--size);
-		height: var(--size);
-		border-radius: 50%;
-		background: var(--color-moonlight);
-		box-shadow: 0 0 6px 1px color-mix(in oklab, var(--color-moonlight) 80%, transparent);
-		opacity: 0;
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.beam-light {
-			animation: beam-breathe 7s ease-in-out infinite alternate;
-		}
-
-		.dust {
-			animation: drift var(--duration) ease-in-out var(--delay) infinite alternate;
-		}
-
-		/* Paused while the section is off screen */
-		.cinema:not(.is-near) :is(.beam-light, .dust) {
-			animation-play-state: paused;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.dust {
-			display: none;
-		}
-	}
-
-	@keyframes beam-breathe {
-		from {
-			opacity: 0.85;
-		}
-		to {
-			opacity: 1;
-		}
-	}
-
-	@keyframes drift {
-		0% {
-			transform: translate(0, 0);
-			opacity: 0;
-		}
-		35% {
-			opacity: 0.95;
-		}
-		100% {
-			transform: translate(var(--drift-x), var(--drift-y));
-			opacity: 0.15;
-		}
-	}
-
-	/* The video window: thumbnail facade, iframe, or the empty screen. Always exactly 16:9. It grows by --grow (SCREEN_GROW in
-	   ./layout.ts) about its center, under the frame's inner edge, so the art's slightly larger hole is always filled.
-	   Where the edge light has a gap, nothing covers the picture's own boundary: a very narrow feather on the three sides away
-	   from the beam keeps that boundary from drawing a crisp rule of its own (the beam side stays sharp under its lip). */
 	.screen {
-		--feather: 2.5px;
-		--edge-lit: color-mix(in oklab, var(--color-butter) 18%, transparent);
-		left: calc(var(--dx) - var(--dw) * var(--grow) / 2);
-		top: calc(var(--dy) - var(--dh) * var(--grow) / 2);
-		width: calc(var(--dw) * (1 + var(--grow)));
-		height: auto;
+		position: relative;
 		aspect-ratio: 16 / 9;
-		background: var(--color-ink);
 		overflow: hidden;
-		mask: linear-gradient(to left, transparent, #000 var(--feather)), linear-gradient(transparent, #000 var(--feather) calc(100% - var(--feather)), transparent);
-		mask-composite: intersect;
-	}
-
-	.player,
-	.facade,
-	.facade :global(.thumbnail),
-	.empty {
-		display: block;
-		width: 100%;
-		height: 100%;
-		border: 0;
+		border-radius: clamp(0.5rem, 1vw, 0.875rem);
+		background: var(--color-ink);
 	}
 
 	.facade {
-		position: relative;
-		padding: 0;
-		background: var(--color-ink);
+		position: absolute;
+		inset: 0;
+		width: 100%;
 		cursor: pointer;
 	}
 
-	.facade:focus-visible {
-		outline-offset: -6px;
-	}
-
-	.facade :global(.thumbnail) {
-		/* The variants are already cropped to 16:9; cover only guards against rounding */
-		object-fit: cover;
-	}
-
-	.moon {
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		width: clamp(3.25rem, 12%, 6.5rem);
-		aspect-ratio: 1;
-		translate: -50% -50%;
-		border-radius: 50%;
-		background:
-			radial-gradient(circle at 34% 30%, color-mix(in oklab, var(--color-moonlight) 90%, transparent) 0 12%, transparent 13%),
-			radial-gradient(circle at 64% 62%, color-mix(in oklab, var(--color-ochre) 45%, transparent) 0 10%, transparent 11%),
-			radial-gradient(circle at 30% 68%, color-mix(in oklab, var(--color-ochre) 35%, transparent) 0 7%, transparent 8%),
-			radial-gradient(circle at 70% 30%, color-mix(in oklab, var(--color-ochre) 30%, transparent) 0 6%, transparent 7%),
-			radial-gradient(circle at 40% 38%, var(--color-moonlight), var(--color-butter) 55%, var(--color-ochre));
-		box-shadow:
-			0 0 0 2px color-mix(in oklab, var(--color-moonlight) 35%, transparent),
-			0 0 28px 8px color-mix(in oklab, var(--color-butter) 55%, transparent),
-			0 0 70px 20px color-mix(in oklab, var(--color-butter) 25%, transparent);
-		transition:
-			scale var(--dur-state) var(--ease-settle),
-			box-shadow var(--dur-state) ease;
-	}
-
-	.moon-play {
-		position: absolute;
-		inset: 30% 26% 30% 38%;
-		background: var(--color-night);
-		clip-path: polygon(0 0, 100% 50%, 0 100%);
-		opacity: 0.88;
-	}
-
-	.facade[inert] .moon {
-		display: none;
-	}
-
-	.facade:hover .moon,
-	.facade:focus-visible .moon {
-		scale: 1.08;
-		box-shadow:
-			0 0 0 2px color-mix(in oklab, var(--color-moonlight) 50%, transparent),
-			0 0 36px 12px color-mix(in oklab, var(--color-butter) 70%, transparent),
-			0 0 90px 30px color-mix(in oklab, var(--color-butter) 35%, transparent);
-	}
-
-	/* Empty screen: the projection is the whole picture (its hills scaled up from the bottom edge so they carry the screen, a
-	   projector hotspot in the middle); the sentence and the channel link sit centered on a soft ink scrim over its calm sky. */
-	.empty {
-		position: relative;
-		background: var(--color-ink);
-	}
-
-	/* enhanced:img's <picture> must not become a grid row */
-	.empty :global(picture) {
-		display: contents;
-	}
-
-	.empty :global(.projection) {
+	.facade :global(.thumbnail),
+	.player {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		border: 0;
 		object-fit: cover;
-		scale: 1.32;
-		transform-origin: 50% 100%;
-		opacity: 0.92;
-		user-select: none;
 	}
 
-	.empty::before {
-		content: '';
+	.play {
 		position: absolute;
-		z-index: 1;
 		inset: 0;
-		background: radial-gradient(ellipse 60% 70% at 50% 42%, color-mix(in oklab, var(--color-butter) 16%, transparent), transparent 75%);
-		mix-blend-mode: screen;
-		pointer-events: none;
-	}
-
-	/* The text block's center sits at 38 % of the screen's height, over the calm sky, clear of the hills */
-	.empty-copy {
-		position: absolute;
-		z-index: 2;
-		left: 50%;
-		top: 38%;
-		width: 84%;
-		translate: -50% -50%;
+		margin: auto;
 		display: grid;
-		justify-items: center;
-		text-align: center;
-		gap: clamp(0.75rem, 1.4vw, 1.25rem);
+		place-items: center;
+		width: clamp(4rem, 7.5vw, 6.5rem);
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: var(--color-butter);
+		color: var(--color-ink);
+		box-shadow:
+			0 0 0 0.4rem color-mix(in oklab, var(--color-ink) 45%, transparent),
+			var(--glow-lg);
+		transition:
+			background-color var(--dur-hover),
+			scale var(--dur-state) var(--ease-settle);
 	}
 
-	/* Sentence case Geist Medium, like the other in-text actions ("Noch eine Nachricht schreiben"), not the mono label */
-	.empty-link {
-		font-family: var(--font-body);
-		font-size: 1rem;
-		font-weight: 500;
-		line-height: 1.3;
-		letter-spacing: normal;
-		text-transform: none;
+	.play svg {
+		width: 46%;
 	}
 
-	/* Soft radial ink scrim behind the copy, no box */
-	.empty-copy::before {
-		content: '';
-		position: absolute;
-		inset: -45% -30%;
-		z-index: -1;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in oklab, var(--color-ink) 72%, transparent),
-			color-mix(in oklab, var(--color-ink) 45%, transparent) 55%,
-			transparent
-		);
-		pointer-events: none;
+	.facade:hover .play {
+		background: var(--color-cream);
+		scale: 1.06;
 	}
 
-	.empty-line {
-		max-width: 24ch;
-		font-size: clamp(1.0625rem, 1.4vw, 1.3rem);
-		line-height: 1.4;
-		text-wrap: balance;
-		color: var(--color-cream);
-		text-shadow: var(--halo-ink);
+	.facade:focus-visible {
+		outline: 3px solid var(--color-butter);
+		outline-offset: -3px;
 	}
 
-	/*
-	 * The aperture edge is projected light, not a drawn rectangle. The side where the beam arrives (left on desktop, bottom on
-	 * mobile) keeps a 1px core and a 3px soft stroke whose brightness runs unevenly along it, plus an inner spill. The three
-	 * sides away from the beam have no core line: only a faint soft stroke along the lit stretches of ./layout.ts (--edge-*),
-	 * the same stretches the frame art's mask lets through, so its gaps are fully unlit and line up with the art's gaps.
-	 */
-	.screen::after {
-		--hi: color-mix(in oklab, var(--color-moonlight) 78%, transparent);
-		--mid: color-mix(in oklab, var(--color-moonlight) 42%, transparent);
-		--soft-hi: color-mix(in oklab, var(--color-butter) 38%, transparent);
-		--soft-lo: color-mix(in oklab, var(--color-butter) 10%, transparent);
-		--spill: color-mix(in oklab, var(--color-butter) 24%, transparent);
-		/* the beam side, full strength along its whole length */
-		--beam-core: linear-gradient(var(--beam-dir), var(--mid), var(--hi) 12%, var(--hi) 46%, var(--mid) 58%, var(--hi) 70%, var(--hi) 92%, var(--mid));
-		--beam-soft: linear-gradient(var(--beam-dir), var(--soft-lo), var(--soft-hi) 18%, var(--soft-hi) 64%, var(--soft-lo) 76%, var(--soft-hi) 88%, var(--soft-lo));
-		--beam-dir: 180deg;
-		content: '';
+	.empty {
 		position: absolute;
 		inset: 0;
-		pointer-events: none;
-		filter: blur(0.35px);
-		background:
-			/* left: the beam side */
-			var(--beam-core) left / 1px 100% no-repeat,
-			var(--beam-soft) left / 3px 100% no-repeat,
-			/* wide and soft, so the beam carries on into the picture instead of stopping at a dark jamb behind the lip */
-			linear-gradient(to right, var(--spill), color-mix(in oklab, var(--color-butter) 9%, transparent) 40%, transparent) left / 3.2rem 100% no-repeat,
-			/* top, right, bottom: lit stretches only */ var(--edge-t) top / 100% 3px no-repeat,
-			var(--edge-r) right / 2px 100% no-repeat,
-			var(--edge-b) bottom / 100% 3px no-repeat;
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 0.75rem;
+		font-size: 1.25rem;
 	}
 
-	/*
-	 * The frame art paints over the screen's edge. Its outer band keeps its bloom where the beam arrives (--band-* = 1 there:
-	 * left on desktop, bottom on mobile) and drops to a third on the three sides away from it; there its straight inner lip
-	 * (x 4.3…6.1 % and 93.4…95.1 %, y 8.1…11.3 % and 87.8…90.8 % around the hole recorded in art.ts) is cut further (--lip-*).
-	 * H and V carry that depth profile; they reach full strength only well inside the hole, so the bands fade into the corners.
-	 *
-	 * Along those three sides the art only shows in the lit stretches of ./layout.ts: one strip per side (--light-*, sized to
-	 * its band, transparent in the gaps and toward the corners) unioned with the beam side's whole band (fading out just past
-	 * its lip, so it leaves no cut where it crosses the neighbouring bands), then intersected with H, V and two irregular
-	 * washes (J). The gaps are zero alpha across the whole band, so nothing bridges them; the CSS edge on
-	 * the screen reads the same stretches. A soft spot at --spill-at adds the projector's spill back on the beam side.
-	 * Layers: spill ∪ (Jy ∩ Jx ∩ V ∩ H ∩ (top ∪ right ∪ bottom/left ∪ beam side)).
-	 */
-	.frame {
-		--band-l: 1;
-		--band-r: 0.32;
-		--band-t: 0.32;
-		--band-b: 0.32;
-		--lip-l: 1;
-		--lip-r: 0.8;
-		--lip-t: 0.8;
-		--lip-b: 0.8;
-		--spill-at: 0% 64%;
-		--spill-size: 16% 48%;
-		/* depth of each side's strip: its band, lip and some of the (empty) hole */
-		--strip-x: 12%;
-		--strip-y: 20%;
-		/* per side: its lit stretches, or on the beam side the whole band, fading out past its lip (no cut where it crosses
-		   the neighbouring bands at the corners) */
-		--side-t: var(--light-t);
-		--side-r: var(--light-r);
-		--side-b: var(--light-b);
-		--side-l: linear-gradient(to right, #000 65%, transparent);
-		mask:
-			radial-gradient(
-				ellipse var(--spill-size) at var(--spill-at),
-				color-mix(in oklab, #000 62%, transparent),
-				color-mix(in oklab, #000 26%, transparent) 55%,
-				transparent
-			),
-			linear-gradient(180deg, #000 0 12%, #000a 20%, #0006 29%, #000 37%, #000 45%, #0008 54%, #000d 62%, #0005 71%, #000 79%, #000 87% 100%),
-			linear-gradient(90deg, #000 0 7%, #0009 14%, #000 22%, #0006 31%, #000e 38%, #000 47%, #0007 55%, #000 63%, #000b 71%, #0005 79%, #000 86%, #000 93% 100%),
-			linear-gradient(
-				to bottom,
-				color-mix(in oklab, #000 calc(8% * var(--band-t)), transparent),
-				color-mix(in oklab, #000 calc(22% * var(--band-t)), transparent) 4%,
-				color-mix(in oklab, #000 calc(45% * var(--band-t)), transparent) 6.2%,
-				color-mix(in oklab, #000 calc(62% * var(--band-t) * var(--lip-t)), transparent) 7.8%,
-				color-mix(in oklab, #000 calc(100% * var(--band-t) * var(--lip-t)), transparent) 10.95%,
-				#000 16%,
-				#000 83%,
-				color-mix(in oklab, #000 calc(100% * var(--band-b) * var(--lip-b)), transparent) 88.2%,
-				color-mix(in oklab, #000 calc(66% * var(--band-b) * var(--lip-b)), transparent) 91%,
-				color-mix(in oklab, #000 calc(52% * var(--band-b)), transparent) 92.6%,
-				color-mix(in oklab, #000 calc(22% * var(--band-b)), transparent) 95.5%,
-				color-mix(in oklab, #000 calc(8% * var(--band-b)), transparent)
-			),
-			linear-gradient(
-				to right,
-				color-mix(in oklab, #000 calc(8% * var(--band-l)), transparent),
-				color-mix(in oklab, #000 calc(22% * var(--band-l)), transparent) 2.5%,
-				color-mix(in oklab, #000 calc(39% * var(--band-l)), transparent) 3.4%,
-				color-mix(in oklab, #000 calc(62% * var(--band-l) * var(--lip-l)), transparent) 4.6%,
-				color-mix(in oklab, #000 calc(100% * var(--band-l) * var(--lip-l)), transparent) 6%,
-				#000 11%,
-				#000 89%,
-				color-mix(in oklab, #000 calc(100% * var(--band-r) * var(--lip-r)), transparent) 93.4%,
-				color-mix(in oklab, #000 calc(64% * var(--band-r) * var(--lip-r)), transparent) 95.2%,
-				color-mix(in oklab, #000 calc(44% * var(--band-r)), transparent) 96.3%,
-				color-mix(in oklab, #000 calc(22% * var(--band-r)), transparent) 97.5%,
-				color-mix(in oklab, #000 calc(8% * var(--band-r)), transparent)
-			),
-			var(--side-t) top / 100% var(--strip-y) no-repeat,
-			var(--side-r) right / var(--strip-x) 100% no-repeat,
-			var(--side-b) bottom / 100% var(--strip-y) no-repeat,
-			var(--side-l) left / var(--strip-x) 100% no-repeat;
-		mask-composite: add, intersect, intersect, intersect, intersect, add, add, add, add;
-		filter: saturate(0.88) brightness(0.8);
+	/* The mascot sits on the ground line in front of the screen's corner, looking up at the picture */
+	.mascot {
+		position: absolute;
+		left: -2.5%;
+		bottom: 0;
+		width: clamp(7.5rem, 27%, 16.5rem);
+		pointer-events: none;
+	}
+
+	.mascot :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
 	}
 
 	.caption {
-		height: auto;
-		display: grid;
-		gap: 0.6rem;
-		justify-items: start;
-		color: var(--color-cream);
-		text-shadow: var(--halo-ink);
-	}
-
-	/* Under the screen the caption meets the dawn bank's lit crown: a soft radial ink scrim keeps it readable, no box */
-	.caption::before {
-		content: '';
-		position: absolute;
-		inset: -1.5rem auto -1.5rem -3rem;
-		width: min(100%, 34rem);
-		z-index: -1;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in oklab, var(--color-ink) 70%, transparent),
-			color-mix(in oklab, var(--color-ink) 40%, transparent) 60%,
-			transparent
-		);
-		pointer-events: none;
-	}
-
-	.caption.d-center {
-		justify-items: center;
-		text-align: center;
+		padding-left: calc(clamp(7.5rem, 27%, 16.5rem) + 0.5rem);
+		padding-top: clamp(1.25rem, 2.4vw, 2rem);
+		min-height: clamp(6rem, 11vw, 9rem);
 	}
 
 	.title {
-		max-width: 100%;
-		overflow-wrap: anywhere;
+		font-size: clamp(1.1875rem, 1.9vw, 1.75rem);
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		text-wrap: balance;
 	}
 
-	/* The page-wide link mark: the hand-drawn underline, always drawn on a standalone link */
-	.link {
-		position: relative;
-		padding-block: 0.35rem 0.55rem;
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.75rem;
+		margin-top: 0.35rem;
+	}
+
+	.text-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font-weight: 600;
 		color: var(--color-butter);
-		text-shadow: var(--halo-ink);
-		transition: color var(--dur-hover) ease;
+		text-decoration: underline;
+		text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.32em;
+		transition: text-decoration-color var(--dur-hover);
 	}
 
-	.link::after {
-		content: '';
+	.text-link:hover {
+		text-decoration-color: currentColor;
+	}
+
+	.cinema a:focus-visible {
+		outline: 2px solid var(--color-butter);
+		outline-offset: 4px;
+		border-radius: 0.3em;
+	}
+
+	.ground {
 		position: absolute;
-		left: 0;
+		left: -4%;
 		right: 0;
-		bottom: 0;
-		height: 0.45rem;
-		background: currentColor;
-		mask: var(--ink-underline) center / 100% 100% no-repeat;
+		bottom: 0.55rem;
+		height: 0.7rem;
+		background: linear-gradient(90deg, var(--color-ochre), color-mix(in oklab, var(--color-ochre) 25%, transparent) 55%, transparent 80%);
+		mask: var(--ground-line) center / 100% 100% no-repeat;
+		scale: -1 1;
+		opacity: 0.8;
 	}
 
-	.link:hover {
-		color: var(--color-cream);
+	/* Articles: words on paper, no cards */
+	.more h3 {
+		font-size: 1rem;
+		font-weight: 600;
+		color: var(--muted-foreground);
 	}
 
-	/* Geist (its Latin file has the arrows): keeps the Geist Mono Latin subset enough for this line */
-	.arrow {
-		font-family: var(--font-body);
+	.more ul {
+		margin-block: 0.5rem 0.75rem;
 	}
 
-	@media (max-width: 47.99rem) {
+	.more li {
+		border-bottom: 1px solid var(--border);
+	}
+
+	.more li a {
+		display: block;
+		padding-block: 1.15rem;
+	}
+
+	.post-title {
+		display: block;
+		font-size: clamp(1.125rem, 1.45vw, 1.3125rem);
+		font-weight: 650;
+		line-height: 1.25;
+		letter-spacing: -0.015em;
+		text-wrap: balance;
+		transition: color var(--dur-hover);
+	}
+
+	.more li a:hover .post-title {
+		color: var(--color-butter);
+	}
+
+	.post-meta {
+		display: block;
+		margin-top: 0.45rem;
+		font-size: 0.9375rem;
+		color: var(--muted-foreground);
+	}
+
+	@media (min-width: 64rem) {
 		.cinema {
-			/* sky above the portrait stage: the heading sits in it, above the frame */
-			min-height: max(100svh, calc(216.67vw + 6rem));
-			--stage-top: calc(100% - 100cqw * 2340 / 1080);
-			--heading-y: calc(var(--stage-top) + 100cqw * 2340 / 1080 * var(--frame-top-m) - 6rem);
-			--cliff-cut: var(--dawn-cliff-cut-m);
-			--cliff-fade: var(--dawn-cliff-fade-m);
+			grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+			column-gap: clamp(2.5rem, 4.5vw, 5rem);
 		}
 
-		.heading {
-			width: auto;
-			right: var(--page-gutter);
+		/* heading over the screen, its line over the articles */
+		.head {
+			grid-column: 1 / -1;
+			display: grid;
+			grid-template-columns: subgrid;
+			align-items: end;
 		}
+	}
 
-		/* the beam rises from the laptop below: the bottom edge keeps the light (and the art's lip), the other three lose it */
-		.frame {
-			--band-l: 0.32;
-			--band-b: 1;
-			--lip-l: 0.8;
-			--lip-b: 1;
-			--spill-at: 50% 100%;
-			--spill-size: 46% 22%;
-			--side-b: linear-gradient(to top, #000 65%, transparent);
-			--side-l: var(--light-l);
-		}
-
-		.screen::after {
-			--beam-dir: 90deg;
-			background:
-				/* bottom: the beam side */
-				var(--beam-core) bottom / 100% 1px no-repeat,
-				var(--beam-soft) bottom / 100% 3px no-repeat,
-				linear-gradient(to top, var(--spill), transparent) bottom / 100% 1.1rem no-repeat,
-				/* top, right, left: lit stretches only */ var(--edge-t) top / 100% 3px no-repeat,
-				var(--edge-r) right / 2px 100% no-repeat,
-				var(--edge-l) left / 2px 100% no-repeat;
-		}
-
-		.stage {
-			aspect-ratio: 1080 / 2340;
-		}
-
-		.is-desktop {
-			display: none;
-		}
-
-		.is-mobile {
-			display: block;
-		}
-
-		.placed {
-			left: var(--mx);
-			top: var(--my);
-			width: var(--mw);
-			height: var(--mh);
-		}
-
-		.cliff,
-		.frame,
-		.screen,
-		.caption {
-			height: auto;
-		}
-
+	@media (max-width: 40rem) {
 		.screen {
-			left: calc(var(--mx) - var(--mw) * var(--grow) / 2);
-			top: calc(var(--my) - var(--mh) * var(--grow) / 2);
-			width: calc(var(--mw) * (1 + var(--grow)));
-			/* feathered on top, left and right; the bottom (beam side) stays sharp */
-			--feather: 2px;
-			mask: linear-gradient(transparent, #000 var(--feather)), linear-gradient(to right, transparent, #000 var(--feather) calc(100% - var(--feather)), transparent);
-			mask-composite: intersect;
+			/* edge to edge: the picture is as large as the phone allows */
+			margin-inline: calc(var(--page-gutter) * -1);
+			border-radius: 0;
 		}
 
-		.beam-art {
-			width: var(--mw);
-			height: var(--mh);
-			transform: var(--m-transform);
-		}
-
-		.beam-light {
-			mask-image: var(--m-mask);
-		}
-
-		.dust {
-			left: var(--mx);
-			top: var(--my);
-		}
-
-		.beam-light {
-			background: radial-gradient(
-				ellipse 70% 40% at var(--m-apex),
-				color-mix(in oklab, var(--color-moonlight) 95%, transparent) 0,
-				color-mix(in oklab, var(--color-butter) 70%, transparent) 20%,
-				color-mix(in oklab, var(--color-ochre) 30%, transparent) 70%,
-				color-mix(in oklab, var(--color-ochre) 18%, transparent) 100%
-			);
-		}
-
-		.caption {
-			justify-items: start;
-			text-align: start;
-		}
-
-		.caption.m-center {
-			justify-items: center;
-			text-align: center;
+		.mascot {
+			left: -4%;
 		}
 	}
 </style>

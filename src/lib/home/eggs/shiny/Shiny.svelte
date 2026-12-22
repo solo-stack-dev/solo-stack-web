@@ -2,14 +2,14 @@
 	@component
 	Egg: shiny mascot. Global CSS only, loaded by Eggs.svelte along with `data-shiny` on `[data-night-page]`:
 
-	- Fallback golden filter + glow on every `.mascot`; sections with real golden art opt out via `data-shiny-art`.
+	- Golden filter + glow on every `.mascot` (they are ink silhouettes, so black is lifted before it is tinted); sections with real golden art opt out via `data-shiny-art`.
 	- A sparkle on every `.mascot` (`::after`, so it must be positioned). Static under reduced motion.
 
 	How sections swap art: docs/HOMEPAGE-DEV.md §11.
 -->
 <style>
 	:global([data-shiny] .mascot:not([data-shiny-art])) {
-		filter: sepia(0.5) saturate(1.9) hue-rotate(-10deg) brightness(1.07) drop-shadow(0 0 0.7rem color-mix(in oklab, var(--color-butter) 45%, transparent));
+		filter: brightness(0) invert(0.7) sepia(1) saturate(1.8) drop-shadow(0 0 0.7rem color-mix(in oklab, var(--color-butter) 45%, transparent));
 	}
 
 	:global([data-shiny] .mascot::after) {

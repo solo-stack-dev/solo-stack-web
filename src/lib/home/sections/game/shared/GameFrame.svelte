@@ -383,11 +383,11 @@
 		box-shadow: var(--glow-md), var(--glow-lg);
 	}
 
-	/* Phones (4:5 crop, the subject fills more of it): a painted ink feather from below instead of the corner pool. */
+	/* Phones (4:5 crop, the subject fills more of it): soft ink from below instead of the corner pool. */
 	@media (max-width: 40rem) {
 		.scrim {
 			background: color-mix(in oklab, var(--color-ink) 78%, transparent);
-			mask: var(--feather-up) bottom / 100% 48% no-repeat;
+			mask: linear-gradient(transparent, rgb(0 0 0 / 0.3) 28%, #000 74%) bottom / 100% 56% no-repeat;
 		}
 
 		.play-cta .play-button {

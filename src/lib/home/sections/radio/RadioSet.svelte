@@ -1,20 +1,17 @@
 <!--
 	@component
-	The painted radio, one variant (`wide` | `tall`, geometry in layout.ts). Radio.svelte renders both and CSS shows one
-	(no hydration shift); the hidden one is `display: none`: out of tab order and a11y tree, lazy images never fetched.
+	The radio, one variant (`wide` | `tall`, geometry in layout.ts). Radio.svelte renders both and CSS shows one (no hydration
+	shift); the hidden one is `display: none`: out of tab order and a11y tree.
 
-	Layers, back to front: body → slide-rule scale with one mark per station (SVG, body px; the logos are printed once, on the
-	keys) → needle → station on the glass →
-	dial (transparent range input) → display strip (snippet) → preset keys → knobs.
+	An ink body (RadioBody.svelte) whose dial glass is the light of the scene: a low ember until a station is tuned, then it lights up
+	butter with ink print on it. Layers, back to front: body → glass → slide-rule scale with one mark per station (SVG, body px) →
+	needle → station on the glass → dial (transparent range input) → display strip (snippet) → preset keys → knobs.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import keyPressed from './assets/radio-key-pressed.webp?enhanced';
-	import keyUp from './assets/radio-key.webp?enhanced';
-	import knobImage from './assets/radio-knob.webp?enhanced';
-	import needleImage from './assets/radio-needle.webp?enhanced';
 	import BrandIcon from './BrandIcon.svelte';
+	import RadioBody from './RadioBody.svelte';
 	import StationContent from './StationContent.svelte';
 	import { RADIO_LAYOUT, keySlots, toPercent, type Knob, type RadioLayout, type Rect } from './layout.ts';
 	import { DIAL_MAX, type Station } from './stations.ts';
@@ -82,13 +79,15 @@
 	const knobBox = (knob: Knob) => pct({ x: knob.cx - knob.r, y: knob.cy - knob.r, w: knob.r * 2, h: knob.r * 2 });
 </script>
 
-<div class={['set', `set-${variant}`]} style:aspect-ratio="{layout.size.w} / {layout.size.h}">
-	<!-- Static sources so enhanced-img emits width candidates (largest = 2× max CSS width) -->
-	{#if variant === 'wide'}
-		<enhanced:img src="./assets/radio-body.webp?w=1800;1200;900" alt="" class="layer body" sizes="(min-width: 40rem) min(56rem, 88vw), 1px" loading="lazy" />
-	{:else}
-		<enhanced:img src="./assets/radio-body-mobile.webp?w=1200;800" alt="" class="layer body" sizes="(min-width: 40rem) 1px, min(25rem, 100vw)" loading="lazy" />
-	{/if}
+<div class={['set', `set-${variant}`, tuned && 'is-lit']} style:aspect-ratio="{layout.size.w} / {layout.size.h}">
+	<RadioBody {variant} />
+	<div
+		class="light"
+		style:left={pct(layout.dialGlass).left}
+		style:top={pct(layout.dialGlass).top}
+		style:width={pct(layout.dialGlass).width}
+		style:height={pct(layout.dialGlass).height}
+	></div>
 
 	<!-- Printed slide-rule scale on the glass -->
 	<svg class="layer scale" viewBox="0 0 {layout.size.w} {layout.size.h}" aria-hidden="true">
@@ -109,9 +108,7 @@
 		style:width={needleBox.width}
 		style:height={needleBox.height}
 		style:translate="{needleShift}% 0"
-	>
-		<enhanced:img src={needleImage} alt="" class="fill" sizes="1rem" loading="lazy" />
-	</div>
+	></div>
 
 	<!-- Big station glyph, song, live content on the glass. The name is said once, by the glyph (sr-only text here); the handle
 	     is on the display strip below. -->
@@ -204,7 +201,6 @@
 				aria-label={m.home_radio_preset_label({ name: station.name })}
 				onclick={() => onpreset(station)}
 			>
-				<enhanced:img src={down ? keyPressed : keyUp} alt="" class="fill" sizes="8rem" loading="lazy" />
 				<span class="key-face">
 					<BrandIcon id={station.id} class="key-logo" />
 					<span class="key-name" aria-hidden="true">{station.name}</span>
@@ -224,7 +220,11 @@
 			style:rotate="{angle}deg"
 			aria-hidden="true"
 		>
-			<enhanced:img src={knobImage} alt="" class="fill" sizes="6rem" loading="lazy" />
+			<svg viewBox="0 0 100 100">
+				<circle cx="50" cy="50" r="48" fill="#0b0b0c" stroke="var(--color-ochre)" stroke-width="2" stroke-dasharray="3 3.03" opacity="0.8" />
+				<circle cx="50" cy="50" r="39" fill="#1b1916" stroke="var(--color-ochre)" stroke-width="1.6" />
+				<path d="M50 15v17" stroke="var(--color-butter)" stroke-width="5" stroke-linecap="round" />
+			</svg>
 		</div>
 	{/each}
 </div>
@@ -234,9 +234,7 @@
 		position: relative;
 		width: 100%;
 		container: radio / inline-size;
-		/* Ink and light used on the art */
-		--ink: var(--color-ink);
-		--glow: var(--color-butter);
+		--print: var(--color-cream);
 		/* Glass type in cqw; the tall radio is drawn ~2.3× smaller, hence larger factors */
 		--logo: 8.4cqw;
 		/* supporting glass labels never below 12px */
@@ -248,13 +246,37 @@
 		--small: max(0.75rem, 2.9cqw);
 	}
 
+	/* Lit glass: everything printed on it turns to ink */
+	.is-lit {
+		--print: #1c1810;
+	}
+
+	.light {
+		position: absolute;
+		border-radius: 1.1cqw;
+		overflow: hidden;
+		background: radial-gradient(90% 120% at 50% 100%, color-mix(in oklab, var(--color-ochre) 30%, var(--color-ink)), var(--color-ink));
+	}
+
+	.light::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(120% 140% at 42% 12%, #ffe9ae, var(--color-butter) 48%, var(--color-ochre) 118%);
+		opacity: 0;
+		transition: opacity 0.45s ease;
+	}
+
+	.is-lit .light::before {
+		opacity: 1;
+	}
+
 	/* The tall glass content box runs under the painted bezel on its right: keep the song row (and its ellipsis) inside the glass */
 	.set-tall .glass {
 		padding-inline: 0.25rem 0.9rem;
 	}
 
-	.layer,
-	.set :global(.layer) {
+	.layer {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -262,17 +284,10 @@
 		pointer-events: none;
 	}
 
-	.set :global(.fill) {
-		display: block;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-		user-select: none;
-	}
-
 	/* Slide-rule scale printed on the glass */
 	.scale {
-		color: var(--color-cream);
+		color: var(--print);
+		transition: color 0.45s ease;
 	}
 
 	.scale-rule,
@@ -293,9 +308,8 @@
 		opacity: 0.3;
 	}
 
-	/* Untuned station marks: quiet printed cream; butter is reserved for the tuned station */
 	.mark {
-		opacity: 0.6;
+		opacity: 0.55;
 		transition: opacity 0.3s;
 	}
 
@@ -305,16 +319,15 @@
 
 	.mark.on {
 		opacity: 1;
-		color: var(--color-butter);
-		filter: drop-shadow(0 0 4px color-mix(in oklab, var(--color-butter) 90%, transparent));
 	}
 
 	/* Needle: eased slide with a small overshoot, instant while dragging or under reduced motion */
 	.needle {
 		position: absolute;
 		pointer-events: none;
+		border-radius: 1cqw;
+		background: linear-gradient(90deg, transparent 30%, #b3321c 30% 70%, transparent 70%);
 		transition: translate 0.75s cubic-bezier(0.34, 1.45, 0.52, 1);
-		filter: drop-shadow(0 0 4px color-mix(in oklab, var(--color-butter) 55%, transparent)) drop-shadow(2px 3px 2px color-mix(in oklab, var(--color-ink) 50%, transparent));
 	}
 
 	.knob {
@@ -327,8 +340,7 @@
 		transition: none;
 	}
 
-	/* Above the dial slider but pointer-transparent, except for its links and controls. A calm ink pool (no box: a soft ellipse) settles
-	   the mottled painted glass behind the live text. */
+	/* Above the dial slider but pointer-transparent, except for its links and controls */
 	.glass {
 		position: absolute;
 		z-index: 1;
@@ -337,21 +349,7 @@
 		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
 		pointer-events: none;
-		color: var(--color-cream);
-	}
-
-	.glass::before {
-		content: '';
-		position: absolute;
-		inset: 4% 2%;
-		z-index: -1;
-		background: radial-gradient(
-			closest-side,
-			color-mix(in oklab, var(--color-ink) 72%, transparent),
-			color-mix(in oklab, var(--color-ink) 45%, transparent) 65%,
-			transparent
-		);
-		pointer-events: none;
+		color: var(--print);
 	}
 
 	.glass-station {
@@ -366,9 +364,6 @@
 		flex: none;
 		width: var(--logo);
 		height: var(--logo);
-		color: var(--color-moonlight);
-		filter: drop-shadow(0 0 0.5cqw color-mix(in oklab, var(--color-butter) 95%, transparent))
-			drop-shadow(0 0 2cqw color-mix(in oklab, var(--color-butter) 55%, transparent));
 	}
 
 	.glass-text {
@@ -385,7 +380,7 @@
 		min-width: 0;
 		margin: 0.15em 0 0;
 		font-size: var(--small);
-		color: color-mix(in oklab, var(--color-cream) 90%, transparent);
+		color: inherit;
 		pointer-events: auto;
 	}
 
@@ -402,14 +397,12 @@
 	.glass-note {
 		display: inline-block;
 		font-style: normal;
-		color: var(--color-butter);
 		opacity: 0.6;
 		transition: opacity 0.3s;
 	}
 
 	.glass-song.on .glass-note {
 		opacity: 1;
-		text-shadow: 0 0 0.8cqw color-mix(in oklab, var(--color-butter) 90%, transparent);
 	}
 
 	/* StationContent; links stay clickable over the dial */
@@ -420,7 +413,7 @@
 		min-width: 0;
 		margin: 0.2em 0 0;
 		font-size: var(--small);
-		color: color-mix(in oklab, var(--color-cream) 90%, transparent);
+		color: inherit;
 		pointer-events: auto;
 	}
 
@@ -431,7 +424,6 @@
 		letter-spacing: 0.12em;
 		text-align: center;
 		color: color-mix(in oklab, var(--color-cream) 88%, transparent);
-		text-shadow: 0 0 2px var(--color-ink);
 	}
 
 	@keyframes tune-in {
@@ -493,84 +485,76 @@
 		color: var(--color-cream);
 	}
 
-	/* Preset keys */
+	/* Preset keys: dark keys with a rim of light; the pressed one is lit from inside */
 	.key {
 		position: absolute;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--ink);
-		cursor: pointer;
 		container: key / inline-size;
-		transition: translate 0.12s ease-out;
+		color: var(--color-cream);
+		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
 	}
 
-	.key:hover:not(.down) {
-		translate: 0 -3%;
+	.key-face {
+		position: absolute;
+		inset: 4% 3% 8%;
+		display: grid;
+		place-items: center;
+		align-content: center;
+		gap: 6%;
+		border-radius: 14%;
+		background: linear-gradient(to bottom, #2b2721, #191714);
+		box-shadow:
+			inset 0 0 0 1px color-mix(in oklab, var(--color-ochre) 42%, transparent),
+			0 0.35cqw 0 0 #060606,
+			0 0.6cqw 0 0 color-mix(in oklab, var(--color-ochre) 24%, var(--color-ink));
+		transition:
+			translate 0.12s ease-out,
+			background-color var(--dur-hover) ease,
+			color var(--dur-hover) ease;
 	}
 
-	.key:active {
-		translate: 0 3%;
+	.key:hover:not(.down) {
+		color: var(--color-butter);
+	}
+
+	.key:active .key-face {
+		translate: 0 4%;
+	}
+
+	.key.down .key-face {
+		translate: 0 5%;
+		background: radial-gradient(110% 120% at 50% 20%, #ffe9ae, var(--color-butter) 60%, var(--color-ochre) 130%);
+		color: var(--color-ink);
+		box-shadow: 0 0 2.4rem color-mix(in oklab, var(--color-butter) 45%, transparent);
 	}
 
 	.key:focus-visible {
 		outline: 2px solid var(--color-butter);
 		outline-offset: 2px;
-		border-radius: 12%;
+		border-radius: 14%;
 	}
 
-	.key :global(.fill) {
-		position: absolute;
-		inset: 0;
-	}
-
-	/* The painted key face: x 14…118, y 6…90 of the 128 × 112 art (pressed: 10 % lower) */
-	.key-face {
-		position: absolute;
-		inset: 6% 9% 21% 12%;
-		display: grid;
-		place-items: center;
-		align-content: center;
-		gap: 4%;
-		transition: translate 0.12s ease-out;
-	}
-
-	.key.down .key-face {
-		translate: 0 13%;
-	}
-
-	/* Printed ink logo: unmodified shape, one ink color, multiply for print texture */
 	.key :global(.key-logo) {
-		width: min(50cqw, 3.4rem);
-		height: min(50cqw, 3.4rem);
-		mix-blend-mode: multiply;
-		opacity: 0.92;
+		width: min(46cqw, 3rem);
+		height: min(46cqw, 3rem);
 	}
 
 	.key-name {
 		display: none;
 		font-size: 0.75rem;
-		font-weight: 700;
-		letter-spacing: 0.02em;
+		font-weight: 650;
 		line-height: 1;
 		white-space: nowrap;
-		mix-blend-mode: multiply;
-		opacity: 0.8;
 	}
 
 	@container key (min-width: 5.5rem) {
 		.key :global(.key-logo) {
-			width: 40cqw;
-			height: 40cqw;
+			width: 36cqw;
+			height: 36cqw;
 		}
 
 		.key-name {
 			display: block;
 		}
-	}
-
-	.key.down :global(.key-logo) {
-		opacity: 1;
 	}
 </style>

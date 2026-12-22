@@ -2,7 +2,7 @@
 
 Read this before touching `src/lib/home/`. It describes the foundation every section builds on: who owns which folder, the contracts between sections and the page, the shared component APIs, message key rules, and asset conventions. The concept is in [PROJECT.md](PROJECT.md#homepage-eine-nacht-im-studio-decided) (the original build brief, `docs/HANDOFF-HOMEPAGE.md`, was removed on 2026-11-20 and is in git history); stack-wide conventions are in [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](../AGENTS.md).
 
-> **Cleanup 2026-11-20 (owner request: less noise).** No clock times anywhere: `NightClock`, the hour rail and the hours list in the menu are gone (the menu overlay is phones only and lists the pages). Section order is now hero → making → night shift → radio → game → cinema → sunrise. Sections no longer overlap each other (except making over the hero and the sunrise under the dawn bank); a `Mist` with `air` puts a strip of plain sky between them. Older paragraphs below that mention `20:00`-style hours name the same sections.
+> **Silhouette redesign 2026-12-22: one night, one light.** The page now speaks the language of the site pages: one unbroken sheet of ink paper, no painted plates, no seams between sections, one warm light per scene (moon, screen, glowing line, monitor, radio dial, game poster, sun) and everything in front of it an ink silhouette. Order: hero → cinema → making → night shift → radio → game → sunrise. The scroll driven sky (`--night`, `--dawn`), mists, dawn bank, feather masks and wipes are no longer used. No clock times anywhere (owner decision, 2026-11-20).
 
 **Copy rule, again:** you never write visitor facing text. Every string a visitor can read or hear (headings, labels, `aria-label`, `alt`, button text, `<title>`, meta) is a Paraglide message whose value is `TODO(copy): <intent>`. Allowed literals: proper names (SOLO STACK, YouTube, GitHub, Svelte…), clock labels (`22:00`), and live data (video titles, commit messages, handles).
 
@@ -12,22 +12,19 @@ Read this before touching `src/lib/home/`. It describes the foundation every sec
 src/routes/+page.svelte            composes <NightPage> + 7 sections (lead)
 src/routes/+layout.ts              prerender = true for the whole site (lead)
 src/lib/home/
-  night.ts                         NIGHT_HOURS: order, ids, sky colors (lead)
-  NightPage.svelte                 sky, --night, stars, grain, nav (SiteNav night variant), phone menu (lead)
+  night.ts                         NIGHT_HOURS: section order and ids (lead)
+  NightPage.svelte                 ink paper, stars, grain, nav (SiteNav night variant), phone menu (lead)
   shared/                          shared components and helpers (lead; see §6)
   data/                            socials.ts, youtube(.remote).ts, github(.remote).ts (lead)
   sections/
-    hero/          20:00   Hero.svelte, MoonScene.svelte (Threlte), assets/          → hero agent
-    making/        21:00   Making.svelte, assets/                                   → making agent
-    game/          22:00   Game.svelte, candidates.ts, shared/, assets/             → game shell owner
-      moon-planet/         candidate A                                             → candidate A agent
-      stack-to-moon/       candidate B                                             → candidate B agent
-      constellations/      candidate C                                             → candidate C agent
-    night-shift/   01:00   NightShift.svelte, assets/                               → night shift agent
-    radio/         02:00   Radio.svelte, assets/                                    → radio agent
-    cinema/        04:00   Cinema.svelte, assets/                                   → cinema agent
-    sunrise/       06:00   Sunrise.svelte, assets/                                  → sunrise agent
-messages/de.json, messages/en.json  one contiguous key block per owner (§7)
+    hero/          Hero.svelte, MoonScene.svelte (Threlte): the word split by the moon, mascot on the letters, hills
+    cinema/        Cinema.svelte: newest long video, its article, earlier articles
+    making/        Making.svelte, line.ts: four words, one ink line that redraws itself
+    night-shift/   NightShift.svelte, desk.ts: monitor with real commits, desk props as buttons, golden bonsai
+    radio/         Radio.svelte, RadioBody.svelte (SVG), RadioSet.svelte, StationContent.svelte
+    game/          Game.svelte, candidates.ts, shared/, moon-planet/, stack-to-moon/, constellations/
+    sunrise/       Sunrise.svelte: footer of the homepage, the hero's hills mirrored in the morning
+messages/de.json, messages/en.json  one contiguous key block per section (§7)
 ```
 
 Rules:
@@ -44,50 +41,37 @@ Every section component renders one root element with:
 | Requirement                                  | Why                                                                                                  |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `id="<section id>"` from `NIGHT_HOURS`       | Menu and rail anchors (`#hero`, `#making`, `#game`, `#night-shift`, `#radio`, `#cinema`, `#sunrise`) |
-| `data-night-hour` (no value)                 | NightPage anchors the sky color stops to the section's real position                                 |
+| `data-night-hour` (no value)                 | Marks a scene (error pages, QA screenshots and eggs look for it)                                     |
 | `position: relative`                         | Headings and art are positioned inside it                                                            |
 | a heading with `aria-labelledby` on the root | Landmark and outline. Hero owns the only `<h1>` (the wordmark); others use `<h2>`                    |
-| transparent background                       | The global sky shows through; paint your art on top of it                                            |
+| transparent background                       | The ink paper shows through; never paint your own sky                                                |
 
-Placeholder heights from Phase 0 (`min-height: 100svh`) are starting points; no section pins or scrubs by scroll (making rotates on its own inside one viewport). Change your own height freely: the sky stops re-measure on resize.
+No section pins or scrubs by scroll. Heights follow the content: `--scene-air` above and below, nothing overlaps a neighbor.
 
-## 3. The `--night` contract
+## 3. The night and the light
 
-- `--night` is a registered `<number>` custom property (`@property` in `src/routes/layout.css`), set on NightPage's wrapper `[data-night-page]` and inherited by every section: **0 at the top of the hero (20:00), 1 at the bottom of the page (06:00)**. It is linear in page scroll position.
-- Driver: a CSS scroll-driven animation (`animation-timeline: scroll(root block)`) where supported and motion is allowed; otherwise (no support, or `prefers-reduced-motion: reduce`) a passive, rAF-throttled scroll listener writes it inline. Both produce the same value; you never write `--night` yourself.
-- The base sky is a fixed stack of color layers built from `NIGHT_HOURS[].sky`. Each hour's color is reached when that section's center meets the viewport center (stops re-measured on resize). Colors: `20:00 #2d2620` dusky warm → `21:00 #221f1d` → `22:00 #1a1a1b` → `01:00 #111213` → `02:00 #0e0f10` deepest → `04:00 #2a2723` still night, with a warming horizon (`horizon: #4a3826`, a bottom gradient) → `06:00 #fcd772` butter paper. The sunrise has `from: 'enter'`: its blend only starts when the sunrise section's top enters the viewport, so 04:00 stays night and butter arrives with the sunrise. Only the lead changes the curve (`night.ts`).
-- `--dawn` (0…1): progress of that last blend (0 through the whole night, 1 at the page end).
-- Global stars fade in after the hero and retreat with `--dawn`. Global shooting stars pause while the hero covers the top of the viewport (the hero has its own).
-- Use it in CSS, never by polling it in JS:
-
-```css
-.glow {
-	/* brighter in the deepest night */
-	opacity: calc(0.4 + 0.6 * clamp(0, 1 - max(var(--night) - 0.6, 0.6 - var(--night)) * 4, 1));
-}
-```
-
-- Readable ink on the sky: `var(--night-ink)` is cream at night and turns anthracite as `--dawn` completes. The nav and the rail do not use it: they track the real background under them (cream until the sunrise night edge has cleared them, then anthracite) and carry a soft opposite-ink halo for ragged edges.
-- Page chrome: the nav wordmark and the hour rail are hidden while the hero covers the top 40 % of the viewport. The rail shows its clock labels only on hover/focus, and only its dots take pointer events (24 px each, right edge), so art underneath stays clickable.
-- Overscroll: `html` is night; NightPage sets `html[data-night-end]` (butter) while the sunrise is on screen, so bottom overscroll shows paper.
-- Sunrise hook: `data-night-edge` marks the element whose box ends where the retreating night's ink is gone (`data-edge-clear`: the fraction of its height where that happens, default 0.72). The sunrise puts it on `.night-clear`, a box from its top down to the dawn cloud bank's ragged underside (`shared/dawn.ts` `clear`, `data-edge-clear="1"`). Fallback without the attribute: `#sunrise .night`.
-- For progress **within** your section (morphs, pinning, sunrise), use `ScrollProgress` (§6.8), not `--night`.
+- **The paper.** `NightPage` draws one fixed sheet (the site pages' mottle tiles, stars, shooting stars) and carries the class `dark`, so sections use the dark theme tokens (`--muted-foreground`, …). It never changes while scrolling, so there is no boundary to hide.
+- **One light per scene.** A scene has exactly one butter light source with a soft radial glow around it. Everything in front of the light is ink with a thin warm rim. If a new element glows too, one of the two is wrong.
+- **Silhouettes** come from `docs/art/home/` (prompts in `PROMPTS-A.md`, `PROMPTS-B.md`), built by `node src/lib/home/shared/tools/build-silhouettes.mjs`.
+- **The sunrise** is the only section with its own sky. It starts transparent, so the night above it has no edge.
+- **Hero word.** The word is set twice: cream behind the moon's window, ink inside it. The round `.window` moves with the moon while `.still` moves back by the same amount, so the letters stand still and only the split travels. Keep the two transforms opposite. In portrait the word stacks and `--horizon` places the ground just under it.
+- **Asset URLs in inline styles** need quotes (``style:--x={`url("${file}")`}``): small SVGs are inlined as data URIs, and an unquoted one drops the whole style attribute.
 
 ## 3b. System tokens (lead)
 
 Defined in `src/routes/layout.css`. Use them instead of local values so every section lines up.
 
-| Token                                                                                            | Use                                                                                                                      |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `--page-gutter`, `--bottom-gutter`                                                               | Left/right edge of all copy, chrome and controls; bottom line of in-section controls (on `[data-night-page]`)            |
-| `--clock-top`, `--heading-top`, `--section-air`                                                  | Top band under the nav (the hero hangs its tagline from it); section headings sit on it; plain sky between two sections  |
-| `--nav-pad-y`                                                                                    | Vertical padding of the nav bar (the menu close button sits on it too)                                                   |
-| `--color-butter/ochre/cream/moonlight/night/ink/dusk`                                            | The only colors. Alpha via `color-mix(in oklab, var(--color-butter) 40%, transparent)`, never raw `rgb()`                |
-| `--halo-ink`, `--halo-butter`                                                                    | Text halo for cream on pigment / anthracite on paper                                                                     |
-| `--glow-sm/md/lg`                                                                                | Butter light (works as `text-shadow` and `box-shadow`)                                                                   |
-| `--ink-underline`                                                                                | The selection/link mark: a hand-drawn stroke as a mask on an `::after` (`mask: var(--ink-underline) center / 100% 100%`) |
-| `--ease-settle`, `--dur-hover/state/reveal/entrance`                                             | Motion (160 / 300 / 600 / 1100 ms)                                                                                       |
-| utilities `label-sm` (clock, rail, hints), `label` (controls, tabs, links), `night-heading` (h2) | Mono label scale (Geist Mono, self-hosted) and the one section heading style                                             |
+| Token                                                                          | Use                                                                                                                      |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `--page-gutter`, `--home-max`                                                  | Left/right edge of all copy, chrome and controls; widest content column (use the `home-frame` utility)                   |
+| `--scene-air`                                                                  | Plain night above and below a scene's content                                                                            |
+| `--nav-pad-y`                                                                  | Vertical padding of the nav bar (the menu close button sits on it too)                                                   |
+| `--color-butter/ochre/cream/moonlight/night/ink/dusk`                          | The only colors. Alpha via `color-mix(in oklab, var(--color-butter) 40%, transparent)`, never raw `rgb()`                |
+| `--halo-ink`, `--halo-butter`                                                  | Text halo for cream on pigment / anthracite on paper                                                                     |
+| `--glow-sm/md/lg`                                                              | Butter light (works as `text-shadow` and `box-shadow`)                                                                   |
+| `--ink-underline`                                                              | The selection/link mark: a hand-drawn stroke as a mask on an `::after` (`mask: var(--ink-underline) center / 100% 100%`) |
+| `--ease-settle`, `--dur-hover/state/reveal/entrance`                           | Motion (160 / 300 / 600 / 1100 ms)                                                                                       |
+| utilities `home-frame`, `night-heading` (h2), `home-lead`, `label`, `label-sm` | Content column, the one headline (cream warming to butter), the quiet line under it, mono label scale (Geist Mono)       |
 
 Interaction idioms, two only: the hand-drawn underline for every selection or navigation state (nav current page, making pillars, game tabs, links), and the solid butter disc/button for primary actions (play, follow). No pills or glass chips.
 
@@ -95,10 +79,10 @@ Interaction idioms, two only: the hand-drawn underline for every selection or na
 
 Remote functions, prerendered at build time (no request at runtime; results are inlined into the HTML):
 
-| Import                                                    | Returns                                                                               | Fallback                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
-| `getLatestVideo` from `#lib/home/data/youtube.remote.ts`  | `LatestVideo \| null`: `{ id, title, url, publishedAt, thumbnail }` (channel RSS)     | `null` → link to `YOUTUBE_CHANNEL_URL` |
-| `getRecentCommits` from `#lib/home/data/github.remote.ts` | `Commit[]`: `{ hash (7), message (first line), repo, date, url }`, newest first, ≤ 12 | `[]` → empty state, never invented     |
+| Import                                                    | Returns                                                                                                                 | Fallback                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `getLatestVideo` from `#lib/home/data/youtube.remote.ts`  | `LatestVideo \| null`: `{ id, title, url, publishedAt, thumbnail }`: the newest video that is not a Short (channel RSS) | `null` → link to `YOUTUBE_CHANNEL_URL` |
+| `getRecentCommits` from `#lib/home/data/github.remote.ts` | `Commit[]`: `{ hash (7), message (first line), repo, date, url }`, newest first, ≤ 12                                   | `[]` → empty state, never invented     |
 
 Use them with top level `await` (Svelte experimental async):
 
@@ -111,7 +95,7 @@ Use them with top level `await` (Svelte experimental async):
 
 Socials: `SOCIALS` / `linkedSocials()` / `getSocial(id)` from `#lib/home/data/socials.ts` (`{ id, name, url, handle, icon }`, `icon` is the Simple Icons slug). Discord has `url: null` until the owner provides a permanent invite, so always render `linkedSocials()`.
 
-## 5. Game contract (22:00)
+## 5. Game contract
 
 A candidate is a folder with `index.ts` exporting the `GameModule` shape from `game/shared/types.ts`:
 
@@ -141,13 +125,13 @@ interface GameProps {
 - Drive your loop with `RafLoop` and set `loop.paused = paused` in an `$effect`. Keep a round between 30 and 90 seconds, instant restart, no network.
 - Each candidate folder holds its own game; the placeholder stub they started from is gone.
 - Message keys: `home_game_moon_*` (A), `home_game_stack_*` (B), `home_game_stars_*` (C). Each already has a `_title` key.
-- The game section shows one large poster; the three games are plain text tabs (mono labels, hand-drawn underline) above it. `HOMEPAGE_DEFAULT_GAME` in `candidates.ts` picks the tab selected first (`moon-planet`). Only the selected tab's frame is mounted.
+- The game section shows one large poster; the three games are plain text tabs (hand-drawn underline) beside it, above it on phones. `HOMEPAGE_DEFAULT_GAME` in `candidates.ts` picks the tab selected first (`moon-planet`). Only the selected tab's frame is mounted.
 
 ## 6. Shared components and helpers (`src/lib/home/shared/`)
 
 ### 6.1 `NightClock.svelte` (removed)
 
-Removed 2026-11-20 together with every clock label. Section headings sit at `--heading-top`.
+Removed 2026-11-20 together with every clock label.
 
 ### 6.2 `PaperGrain.svelte`
 
@@ -166,34 +150,9 @@ import { SHOOTING_STAR_EVENT, type ShootingStarDetail } from '#lib/home/shared/S
 $effect(() => on(window, SHOOTING_STAR_EVENT, (event) => lookAt((event as CustomEvent<ShootingStarDetail>).detail)));
 ```
 
-### 6.5 Section transitions (lead)
+### 6.5 Section transitions (removed)
 
-No opaque bands between sections. Every boundary is air: each plate feathers its own edges with a painted soft edge, a partly transparent painted mist bank drifts across the boundary, the 20→21 boundary is a scroll-driven ink-wash wipe and 04→06 a painted dawn cloud bank. Masters and prompts: `docs/art/transitions/`; optimized files: `shared/assets/transitions/` (`node src/lib/home/shared/tools/optimize-transitions.mjs`); URLs: `shared/transitions.ts`.
-
-**Masks as CSS variables.** NightPage puts the painted masks on `[data-night-page]` as `url()` custom properties, so section CSS uses them directly:
-
-| Variable             | Alpha                                      | Use                                                          |
-| -------------------- | ------------------------------------------ | ------------------------------------------------------------ |
-| `--feather-up`       | transparent above → opaque below           | soft top edge of a plate (`mask: var(--feather-up) top / …`) |
-| `--feather-down`     | opaque above → transparent below           | soft bottom edge                                             |
-| `--wash-spread-up`   | transparent above → opaque below, wet      | the 20→21 wipe front                                         |
-| `--wash-spread-down` | the same, opaque above → transparent below | unused since round 3 (was the 04→06 night)                   |
-| `--wash-dry`         | opaque above → transparent below, drying   | unused since round 3 (was the 04→06 night)                   |
-
-All five are horizontally seamless, so `repeat-x` and sideways offsets work. Use them instead of `linear-gradient` masks: a linear fade reads as a digital edge on painted art.
-
-**`[data-feather]` helper.** Put `data-feather` on a plate (or its wrapper) and set `--feather-top` / `--feather-bottom` (lengths, not percentages; default 0) in your CSS. NightPage's rule owns the element's `mask`: painted soft edge over those heights, solid in between. Without the attribute, write the mask yourself (the cinema backdrop uses `var(--feather-up) top / 100% 20% no-repeat, linear-gradient(#000 0 0) bottom / 100% 80.5% no-repeat`).
-
-**`Mist.svelte`** (placed in `src/routes/+page.svelte` between sections, never inside one; since 2026-11-20 every seam uses `air="var(--section-air)"`, one tall faint mist at 0.18–0.2 opacity and no `cloud`): a boundary that is zero-height unless `air` gives it a strip of plain sky with a painted mist strip (`variant`: `dusk` 20–22 h, `night` 01–02 h, `predawn` 02–04 h), `height`, `above` (share above the boundary), `opacity`, `mirror`, `drift` (parallax travel). It paints above both neighbors, takes no pointer events, loads after the hero moon (`DeferredArt`, §6.7), and drifts with a transform-only scroll-driven animation on its own view timeline (static without support and under reduced motion). The dark foreground cloud silhouettes of round 2 (`cloud`, `seam-cloud-*`) were removed with that cleanup.
-
-**`DawnBank.svelte`** (between `<Cinema />` and `<Sunrise />`, round 3): one wide, non-repeating painted dawn cloud bank (`docs/art/site/round-3/dawn-cloud-bank*.png`; the portrait painting below 48rem, never a crop), zero height, z-index 2, rising a little on its own view timeline (static under reduced motion). Its opaque middle band hides the only lines of the 04→06 seam: the sunrise overlaps the cinema and feathers its top in inside that band, and the cinema cliff dissolves into it; cinema cliff, mascot, beam, screen and heading paint in front (z-index 3). All numbers live in `shared/dawn.ts` (`dawnVars()` on the cinema, the bank and the sunrise); change them together. Optimized by `node src/lib/home/shared/tools/optimize-round-3.mjs`. The cinema overlaps the radio by `--cinema-overlap` (negative margin, own links/buttons only take pointer events), so its painted sky meets the radio's rocks; the radio overlaps the night shift the same way (`--radio-overlap`, only its scene takes pointer events).
-
-**Wipes.**
-
-- 20→21, making: `#making` overlaps the hero by `--wipe-overlap` (45svh, negative margin; only its own `a`/`button` take pointer events there) and its `.track` is masked by two layers of `--wash-spread-up` plus a solid layer. The one-viewport stage starts `--stage-offset` below the section top (25svh with the wipe, the whole 45svh in the static fallback; `scroll-margin-top` makes `#making` links land on it). A registered `--wipe` (0…1) runs on the named view timeline `--making-wipe` (`animation-range: entry 45% contain 25svh`: from the page top until the section top is 25svh above the viewport top, i.e. the stage fills the viewport). The front starts at the viewport bottom and floods up over the moon ~1.25× faster than the page; the track's straight top is always transparent while the hero is on screen, and the ramp keeps room for its lobes because the stage sits below the track top. Static fallback (no support, reduced motion): the overlap is one soft wash from hero to plate. If you change the overlap, change the `entry 45%` start with it; if you change the stage offset, change the `contain 25svh` end with it.
-- 04→06, sunrise: no wipe since round 3. The dawn cloud bank (`DawnBank.svelte`) covers the seam; under it the sunrise overlaps the cinema (`overlap`), feathers in with `--feather-up`, and its 16:9 stage rises 6vw above its top, so the far ridge is in view while the bank passes. `--sunrise` only drives the sky's sink, the sun glow and the laptop glint.
-
-The night shift frames its room with a night-ink vignette inside the feathered art (`Scene.svelte` `.art::after`), so the interior sinks into the dark before it meets the sky.
+Since 2026-12-22 every scene stands on the same paper, so nothing needs a transition. `Mist`, `DawnBank`, `transitions.ts` and `dawn.ts` are no longer used by the page.
 
 ### 6.5b `materials.ts` (lead)
 
@@ -223,9 +182,8 @@ Below-the-fold art waits for the hero moon (the LCP image), so it never shares a
 <DeferredArt rest><enhanced:img src={poster} alt="" loading="lazy" /></DeferredArt>
 ```
 
-- `belowFold.ready` (first tier: the 21:00 plate and its first bloom) opens when the moon's bytes have arrived (resource timing; the hero marks the moon with `{@attach lcpImage}`), when it loaded or failed, on the first scroll, or at window `load`.
-- `belowFold.rest` (`<DeferredArt rest>`: everything further down: the other blooms, game posters, mists, `--wash-spread-down`) opens once the plate has loaded (`belowFold.settle`), on the first scroll, or 4 s after `ready`.
-- CSS-only art: NightPage sets `--wash-spread-down` from `belowFold.rest` and repeats it in a `<noscript>` style.
+- `belowFold.ready` (first tier) opens when the moon's bytes have arrived (resource timing; the hero marks the moon with `{@attach lcpImage}`), when it loaded or failed, on the first scroll, or at window `load`.
+- `belowFold.rest` (`<DeferredArt rest>`: art further down, today the game posters) opens after `belowFold.settle`, on the first scroll, or 4 s after `ready`.
 
 ### 6.8 `motion.svelte.ts`
 
@@ -290,20 +248,16 @@ Phase 0 keys: `home_meta_title`, `home_meta_description`; `home_nav_skip`, `home
 
 `pnpm check`, `pnpm lint`, `pnpm format`, `pnpm build` green; `pnpm dev` without console errors at `/`; reduced motion checked (DevTools → Rendering → `prefers-reduced-motion`); heavy parts lazy (three only in a lazy chunk: the prerendered `index.html` must not modulepreload it). `docs/mockups/` is excluded from oxfmt and oxlint (design artifacts).
 
-## 10. Open TODOs from Phase 0
-
-- The YouTube feed is currently empty (no public video yet), so the cinema shows the channel fallback until the first upload and the next build.
-
 ## 11. Easter eggs (`src/lib/home/eggs/`)
 
 `NightPage` mounts `<Eggs />` once. `Eggs.svelte` is the only egg code in the initial bundle (a few window listeners and dice rolls); every effect is its own lazy chunk, loaded on its trigger, rendered as a fixed `pointer-events: none` overlay (z-index 2: over the content, under the paper grain and the nav), and unmounted when done. Escape removes running eggs. Copy keys: `egg_*`.
 
-| Egg          | Trigger                                                                                                                  | Folder         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| ARISE        | Konami code (ignored while typing in inputs, textareas, contenteditable), `arise()` in the console, `night:egg-arise`    | `arise/`       |
-| Three stars  | 1 in 6 page views after 30–90 s without input while a dark section (21:00–04:00) is centered, or `night:egg-three-stars` | `three-stars/` |
-| Shiny mascot | 1 in 4096 sessions (12-bit draw, cached in `sessionStorage`), `?shiny=1` forces it, `?shiny=0` forces it off             | `shiny/`       |
-| Console      | idle after load (production too): ASCII moon + message once per session, defines `window.arise()`                        | `console/`     |
+| Egg          | Trigger                                                                                                               | Folder         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- | -------------- |
+| ARISE        | Konami code (ignored while typing in inputs, textareas, contenteditable), `arise()` in the console, `night:egg-arise` | `arise/`       |
+| Three stars  | 1 in 6 page views after 30–90 s without input while a night section is centered, or `night:egg-three-stars`           | `three-stars/` |
+| Shiny mascot | 1 in 4096 sessions (12-bit draw, cached in `sessionStorage`), `?shiny=1` forces it, `?shiny=0` forces it off          | `shiny/`       |
+| Console      | idle after load (production too): ASCII moon + message once per session, defines `window.arise()`                     | `console/`     |
 
 Reduced motion: eggs that would move render a calm opacity-only variant (`fade.ts`, Web Animations, because the global guard in `layout.css` collapses CSS animations).
 
@@ -314,25 +268,6 @@ import { THREE_STARS_EVENT } from '#lib/home/eggs/events.ts';
 window.dispatchEvent(new CustomEvent(THREE_STARS_EVENT)); // e.g. a game milestone
 ```
 
-**Shiny mascot.** While the visitor rolled shiny, `[data-night-page]` has `data-shiny`. Every element with class `mascot` then gets a fallback golden filter and a tiny sparkle (`::after`, so the `.mascot` element must be positioned and must not use `::after` itself). To show real golden art instead (model sheet v2 golden variant, `docs/art/mascot/mascot-golden.png`), render both variants and swap them in CSS, and put `data-shiny-art` on the `.mascot` element to opt out of the filter:
+**Shiny mascot.** While the visitor rolled shiny, `[data-night-page]` has `data-shiny`. Every element with class `mascot` then turns from ink to gold (a CSS filter: the mascots are silhouettes) and gets a tiny sparkle (`::after`, so the `.mascot` element must be positioned and must not use `::after` itself). A mascot with its own golden art opts out with `data-shiny-art`.
 
-```svelte
-<div class="mascot" data-shiny-art>
-	<enhanced:img class="mascot-normal" src={mascot} alt="" />
-	<enhanced:img class="mascot-golden" src={mascotGolden} alt="" loading="lazy" />
-</div>
-
-<style>
-	.mascot-golden {
-		display: none;
-	}
-	:global([data-shiny]) .mascot-golden {
-		display: block;
-	}
-	:global([data-shiny]) .mascot-normal {
-		display: none;
-	}
-</style>
-```
-
-`loading="lazy"` plus `display: none` keeps the golden image from downloading for the 4095 other visitors. Test with `?shiny=1`.
+Test with `?shiny=1`.
